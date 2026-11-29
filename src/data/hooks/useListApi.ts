@@ -1,6 +1,7 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import { useCallback } from "react";
 import { listApi } from "../queries/listQuery";
+import { backendErrorMessage } from "../queries/baseQuery";
 import useUser from "../../hooks/useUser";
 import type { ListItemInput, PracticeFields } from "../../types/list";
 
@@ -45,10 +46,8 @@ function useListApi() {
 	async function addListItems(listId: number, items: ListItemInput[], beforeProblemId?: string) {
 		try {
 			return await addProblemToListMutation({ listId, items, beforeProblemId }).unwrap();
-		} catch (err: any) {
-			console.log(err);
-			let errorMessage = err?.data?.error ?? "Failed to add to list!";
-			throw new Error(errorMessage);
+		} catch (error) {
+			throw Object.assign(new Error(backendErrorMessage(error, "Failed to add to list!")), { cause: error });
 		}
 	}
 
@@ -56,7 +55,7 @@ function useListApi() {
 		try {
 			return await updateListItemMutation({ listId, problemId, patch }).unwrap();
 		} catch (error) {
-			throw new Error(listMutationError(error, "Failed to save practice details."));
+			throw new Error(backendErrorMessage(error, "Failed to save practice details."));
 		}
 	}, [updateListItemMutation]);
 
@@ -64,7 +63,7 @@ function useListApi() {
 		try {
 			return await moveListItemsMutation({ listId, problemIds, beforeProblemId }).unwrap();
 		} catch (error) {
-			throw new Error(listMutationError(error, "Failed to move list items."));
+			throw new Error(backendErrorMessage(error, "Failed to move list items."));
 		}
 	}
 
@@ -117,8 +116,4 @@ function useListApi() {
 	};
 }
 
-function listMutationError(error: unknown, fallback: string) {
-	const message = (error as { data?: { error?: unknown } } | undefined)?.data?.error;
-	return typeof message === "string" ? message : fallback;
-}
 export default useListApi;

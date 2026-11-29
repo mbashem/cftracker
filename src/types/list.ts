@@ -23,12 +23,21 @@ export const PRACTICE_HELP_LABELS = {
 export type PracticeStatus = keyof typeof PRACTICE_STATUS_LABELS;
 export type PracticeHelp = keyof typeof PRACTICE_HELP_LABELS;
 
+export const PRACTICE_DIFFICULTY_LABELS = {
+	easy: "Easy",
+	medium: "Medium",
+	hard: "Hard",
+};
+
+export type PracticeDifficulty = keyof typeof PRACTICE_DIFFICULTY_LABELS;
+
 export interface PracticeFields {
 	status?: PracticeStatus | null;
 	helpUsed?: PracticeHelp | null;
 	solvedOn?: string | null;
 	timeSpent?: number | null;
 	notes?: string | null;
+	difficulty?: PracticeDifficulty | null;
 }
 
 export interface ListItemInput extends PracticeFields {
@@ -36,6 +45,7 @@ export interface ListItemInput extends PracticeFields {
 }
 
 export interface ListItem extends ListItemInput {
+	myRating?: number | null;
 	listId: number;
 	position: number;
 	createdAt: string;
@@ -67,11 +77,13 @@ export function jsonToListItem(json: any): ListItem {
 		solvedOn: json.solved_on,
 		timeSpent: json.time_spent,
 		notes: json.notes,
+		difficulty: json.difficulty,
+		myRating: json.my_rating,
 	};
 }
 
-export function practiceToJson({ status, helpUsed, solvedOn, timeSpent, notes }: PracticeFields) {
-	return { status, help_used: helpUsed, solved_on: solvedOn, time_spent: timeSpent, notes };
+export function practiceToJson({ status, helpUsed, solvedOn, timeSpent, notes, difficulty }: PracticeFields) {
+	return { status, help_used: helpUsed, solved_on: solvedOn, time_spent: timeSpent, notes, difficulty };
 }
 
 /** Committed addition with duplicate input occurrences reported separately. */

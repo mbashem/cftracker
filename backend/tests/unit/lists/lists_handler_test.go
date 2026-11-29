@@ -558,6 +558,9 @@ func (repository mockListItemRepository) Update(ctx context.Context, userID int6
 	if patch.Notes.Set {
 		item.Notes = practice.Notes
 	}
+	if patch.Difficulty.Set {
+		item.Difficulty = practice.Difficulty
+	}
 	item.UpdatedAt = testItemCreatedAt().Add(time.Hour)
 	repository.storeItem(item)
 	return &item, nil

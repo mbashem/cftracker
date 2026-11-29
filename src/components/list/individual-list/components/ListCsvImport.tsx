@@ -28,6 +28,7 @@ export default function ListCsvImport({ state, busy, theme }: Props) {
     return (
         <Form onSubmit={state.submit}>
             <fieldset disabled={busy} className="d-grid gap-3">
+                {error && <p role="alert" className="theme-text-danger mb-0">{error}</p>}
                 <label>
                     CSV file
                     <Input type="file" accept=".csv,text/csv" onFileChange={state.readFile} />
@@ -54,23 +55,34 @@ export default function ListCsvImport({ state, busy, theme }: Props) {
                                 </label>
                             )}
                         </div>
-                        {preview && (
+                        {preview ? (
                             <>
-                                <p className="mb-0" role="status">
-                                    {preview.readyCount} ready to add at the top of this list. {preview.skippedCount} will be skipped.
-                                </p>
+                                {preview.readyCount > 0 ? (
+                                    <p className="mb-0" role="status">
+                                        {preview.readyCount} ready to add at the top of this list. {preview.skippedCount} will be skipped.
+                                    </p>
+                                ) : preview.rows.length === 0 ? (
+                                    <p className="mb-0" role="status">This CSV has no practice records.</p>
+                                ) : preview.existingCount === preview.rows.length ? (
+                                    <p className="mb-0" role="status">Every problem in this CSV is already in this list.</p>
+                                ) : (
+                                    <p className="theme-text-danger mb-0" role="alert">No rows can be imported. Check the row results below.</p>
+                                )}
                                 {overCapacity && <p role="alert">This import exceeds the {LIST_CAPACITY.toLocaleString()}-item list limit.</p>}
-                                <div className="table-responsive" style={{ maxHeight: "16rem" }} tabIndex={0} aria-label="CSV preview">
-                                    <Table compact theme={theme} columns={columns} rows={preview.rows} getRowKey={getRowKey} />
-                                </div>
-                                <Button type="submit" variant="primary" disabled={!preview.readyCount || overCapacity}>
-                                    {busy ? "Importing…" : `Import ${preview.readyCount} ${preview.readyCount === 1 ? "problem" : "problems"}`}
-                                </Button>
+                                {preview.rows.length > 0 && (
+                                    <div className="table-responsive" style={{ maxHeight: "16rem" }} tabIndex={0} aria-label="CSV preview">
+                                        <Table compact theme={theme} columns={columns} rows={preview.rows} getRowKey={getRowKey} />
+                                    </div>
+                                )}
+                                {preview.readyCount > 0 && (
+                                    <Button type="submit" variant="primary" disabled={overCapacity}>
+                                        {busy ? "Importing…" : `Import ${preview.readyCount} ${preview.readyCount === 1 ? "problem" : "problems"}`}
+                                    </Button>
+                                )}
                             </>
-                        )}
+                        ) : <p className="mb-0" role="status">Choose the column that contains the problem IDs.</p>}
                     </>
                 )}
-                {error && <p role="alert" className="theme-text-danger mb-0">{error}</p>}
                 {result && <p role="status" className="mb-0">{result}</p>}
             </fieldset>
         </Form>

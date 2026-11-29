@@ -10,6 +10,7 @@ import (
 
 type PracticeStatus string
 type PracticeHelp string
+type PracticeDifficulty string
 
 const (
 	StatusNotStarted PracticeStatus = "not_started"
@@ -25,15 +26,22 @@ const (
 	MaxTimeSpent                    = 2147483647 // Active seconds; matches PostgreSQL INTEGER.
 )
 
+const (
+	DifficultyEasy   PracticeDifficulty = "easy"
+	DifficultyMedium PracticeDifficulty = "medium"
+	DifficultyHard   PracticeDifficulty = "hard"
+)
+
 var ErrInvalidPractice = errors.New("invalid practice fields")
 var solvedTimestampPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$`)
 
 type Practice struct {
-	Status    *PracticeStatus `json:"status"`
-	HelpUsed  *PracticeHelp   `json:"help_used"`
-	SolvedOn  *string         `json:"solved_on"`
-	TimeSpent *int64          `json:"time_spent"`
-	Notes     *string         `json:"notes"`
+	Status     *PracticeStatus     `json:"status"`
+	HelpUsed   *PracticeHelp       `json:"help_used"`
+	SolvedOn   *string             `json:"solved_on"`
+	TimeSpent  *int64              `json:"time_spent"`
+	Notes      *string             `json:"notes"`
+	Difficulty *PracticeDifficulty `json:"difficulty"`
 }
 
 // Normalize enforces nullable practice-field constraints, converts solve times to UTC, and clears empty notes.
@@ -66,6 +74,13 @@ func (practice *Practice) Normalize() error {
 	}
 	if practice.TimeSpent != nil && (*practice.TimeSpent < 0 || *practice.TimeSpent > MaxTimeSpent) {
 		return ErrInvalidPractice
+	}
+	if practice.Difficulty != nil {
+		switch *practice.Difficulty {
+		case DifficultyEasy, DifficultyMedium, DifficultyHard:
+		default:
+			return ErrInvalidPractice
+		}
 	}
 	if practice.Notes != nil {
 		if !utf8.ValidString(*practice.Notes) || strings.ContainsRune(*practice.Notes, '\x00') || utf8.RuneCountInString(*practice.Notes) > NotesCharacters {

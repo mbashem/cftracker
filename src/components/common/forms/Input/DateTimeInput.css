@@ -1,5 +1,7 @@
 .datetime-picker-trigger {
-    white-space: nowrap;
+    width: 100%;
+    text-align: start;
+    white-space: pre;
 }
 
 .datetime-picker-input {

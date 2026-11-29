@@ -14,7 +14,7 @@ var ErrItemNotFound = errors.New("item not found")
 
 const listItemColumns = `list_items.problem_id, list_items.position, list_items.created_at,
 	list_items.updated_at, list_items.status, list_items.help_used,
-	list_items.solved_on, list_items.time_spent, list_items.notes`
+	list_items.solved_on, list_items.time_spent, list_items.notes, list_items.difficulty`
 
 type ListItemRepository interface {
 	CollectionRepository
@@ -57,6 +57,7 @@ func (repository *Repository) Update(ctx context.Context, userId int64, listId i
 		{patch.SolvedOn.Set, "solved_on", "timestamptz", patch.SolvedOn.Value},
 		{patch.TimeSpent.Set, "time_spent", "integer", patch.TimeSpent.Value},
 		{patch.Notes.Set, "notes", "text", patch.Notes.Value},
+		{patch.Difficulty.Set, "difficulty", "practice_difficulty", patch.Difficulty.Value},
 	} {
 		if !field.set {
 			continue
@@ -64,10 +65,12 @@ func (repository *Repository) Update(ctx context.Context, userId int64, listId i
 		arguments = append(arguments, field.value)
 		assignments = append(assignments, fmt.Sprintf("%s = $%d::%s", field.column, len(arguments), field.kind))
 	}
-	query := `UPDATE list_items SET ` + strings.Join(assignments, ", ") + `
+	query := `WITH updated AS (UPDATE list_items SET ` + strings.Join(assignments, ", ") + `
 		FROM lists WHERE list_items.list_id = lists.id
 		AND lists.id = $1 AND lists.user_id = $2 AND list_items.problem_id = $3
-		RETURNING list_items.list_id, ` + listItemColumns
+		RETURNING list_items.*)
+		SELECT list_items.list_id, ` + listItemColumns + `, ratings.rating FROM updated AS list_items
+		LEFT JOIN user_problem_ratings AS ratings ON ratings.user_id = $2 AND ratings.problem_id = list_items.problem_id`
 	item, _, err := scanListItem(repository.db.QueryRowContext(ctx, query, arguments...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrItemNotFound
@@ -84,9 +87,10 @@ func (repository *Repository) GetListItems(ctx context.Context, userId int64, li
 	defer cancel()
 	items := []ListItem{}
 	query := `
-		SELECT lists.id, ` + listItemColumns + `
+		SELECT lists.id, ` + listItemColumns + `, ratings.rating
 		FROM lists
 		LEFT JOIN list_items ON list_items.list_id = lists.id
+		LEFT JOIN user_problem_ratings AS ratings ON ratings.user_id = lists.user_id AND ratings.problem_id = list_items.problem_id
 		WHERE lists.id = $1 AND lists.user_id = $2
 		ORDER BY list_items.position, list_items.created_at, list_items.problem_id
 	`
@@ -125,7 +129,7 @@ func scanListItem(scanner interface{ Scan(...any) error }) (ListItem, bool, erro
 	var position sql.NullInt64
 	var createdAt, updatedAt, solvedOn sql.NullTime
 	err := scanner.Scan(&item.ListId, &problemId, &position, &createdAt, &updatedAt,
-		&item.Status, &item.HelpUsed, &solvedOn, &item.TimeSpent, &item.Notes)
+		&item.Status, &item.HelpUsed, &solvedOn, &item.TimeSpent, &item.Notes, &item.Difficulty, &item.MyRating)
 	item.ProblemId = problemId.String
 	item.Position = position.Int64
 	item.CreatedAt = createdAt.Time

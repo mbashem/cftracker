@@ -1,7 +1,9 @@
 import { createSelector } from "@reduxjs/toolkit";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import Problem, { ProblemData } from "../../types/CF/Problem";
+import { backendErrorMessage } from "../queries/baseQuery";
 import { codeforcesApi } from "../queries/codeforcesQuery";
+import { useSetProblemRatingMutation } from "../queries/problemRatingQuery";
 import { EMPTY_ARRAY } from "../../util/constants";
 
 export interface HydratedProblemListState {
@@ -46,6 +48,15 @@ function getProblemErrorMessage(error: unknown): string | undefined {
 function useProblemsStore() {
 	const { data, error, isLoading } = codeforcesApi.useGetProblemsQuery();
 	const { problems, problemsById, tags } = selectProblems(data);
+	const [saveProblemRating] = useSetProblemRatingMutation();
+
+	const setProblemRating = useCallback(async (problemId: string, rating: number | null) => {
+		try {
+			await saveProblemRating({ problemId, rating }).unwrap();
+		} catch (error) {
+			throw new Error(backendErrorMessage(error, "Failed to save personal rating."));
+		}
+	}, [saveProblemRating]);
 
 	const problemList = useMemo<HydratedProblemListState>(() => ({
 		problems,
@@ -57,6 +68,7 @@ function useProblemsStore() {
 	return {
 		problemList: problemList,
 		problemsById,
+		setProblemRating,
 		isProblemListLoading: problemList.loading,
 		problemListError: problemList.error,
 	};

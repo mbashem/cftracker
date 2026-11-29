@@ -18,7 +18,7 @@ func TestPracticeValidation(t *testing.T) {
 		valid      bool
 	}{
 		{"missing values stay uninitialized", `{}`, true},
-		{"all explicit nulls", `{"status":null,"help_used":null,"solved_on":null,"time_spent":null,"notes":null}`, true},
+		{"all explicit nulls", `{"status":null,"help_used":null,"solved_on":null,"time_spent":null,"notes":null,"difficulty":null}`, true},
 		{"not started", `{"status":"not_started"}`, true},
 		{"attempted", `{"status":"attempted"}`, true},
 		{"in progress", `{"status":"in_progress"}`, true},
@@ -33,6 +33,9 @@ func TestPracticeValidation(t *testing.T) {
 		{"latest millisecond", `{"solved_on":"9999-12-31T23:59:59.999Z"}`, true},
 		{"zero active time", `{"time_spent":0}`, true},
 		{"maximum active time", `{"time_spent":2147483647}`, true},
+		{"easy practice", `{"difficulty":"easy"}`, true},
+		{"medium practice", `{"difficulty":"medium"}`, true},
+		{"hard practice", `{"difficulty":"hard"}`, true},
 		{"maximum unicode notes", `{"notes":"` + strings.Repeat("界", 512) + `"}`, true},
 		{"empty notes clear", `{"notes":""}`, true},
 		{"whitespace notes preserved", `{"notes":" \n "}`, true},
@@ -55,6 +58,7 @@ func TestPracticeValidation(t *testing.T) {
 		{"fractional time", `{"time_spent":1.5}`, false},
 		{"numeric string time", `{"time_spent":"5"}`, false},
 		{"boolean time", `{"time_spent":true}`, false},
+		{"previous practice difficulty rejected", `{"difficulty":"difficult"}`, false},
 		{"overlong notes", `{"notes":"` + strings.Repeat("界", 513) + `"}`, false},
 		{"NUL notes", `{"notes":"\u0000"}`, false},
 		{"invalid UTF8", "{\"notes\":\"" + string([]byte{0xff}) + "\"}", false},

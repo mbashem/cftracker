@@ -72,6 +72,7 @@ func TestRegisteredRoutesEnforceSharedBudgetsAndExemptHealth(t *testing.T) {
 		{http.MethodPost, "/api/v1/lists/1/items/move"},
 		{http.MethodPost, "/api/v1/lists/1/items/remove"},
 		{http.MethodPatch, "/api/v1/lists/1/item/1900A"},
+		{http.MethodPut, "/api/v1/problems/1900A/rating"},
 	} {
 		assertRouteStatus(t, router, endpoint.method, endpoint.path, token, http.StatusTooManyRequests)
 		assertRouteStatus(t, router, endpoint.method, endpoint.path, "", http.StatusUnauthorized)

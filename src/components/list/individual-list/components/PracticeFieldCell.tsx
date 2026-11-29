@@ -6,9 +6,10 @@ import Form from "../../../common/forms/Form";
 import DateTimeInput from "../../../common/forms/Input/DateTimeInput";
 import Input from "../../../common/forms/Input/Input";
 import Textarea from "../../../common/forms/Input/Textarea";
+import { RATING_CONSTANTS } from "../../../../util/cf";
 import { formatCompactSolvedOn, MAX_ACTIVE_SECONDS, MAX_NOTES_LENGTH } from "../practiceFields";
 
-const FIELD_LABELS = { notes: "Notes", solvedOn: "Solved on", timeSpent: "Active time" };
+const FIELD_LABELS = { notes: "Notes", solvedOn: "Solved on", timeSpent: "Active time", myRating: "My rating" };
 
 interface Props {
     field: keyof typeof FIELD_LABELS;
@@ -69,7 +70,7 @@ export default function PracticeFieldCell({ field, problemId, value, busy, save 
                 <DateTimeInput
                     {...control}
                     label={label}
-                    displayValue={dateLabel}
+                    displayValue={dateLabel.replace(" ", "\n")}
                     expanded={showDateInput}
                     onExpand={() => setShowDateInput(true)}
                     step="any"
@@ -78,6 +79,10 @@ export default function PracticeFieldCell({ field, problemId, value, busy, save 
             )}
             {field === "timeSpent" && (
                 <Input {...control} type="number" inputMode="numeric" min={0} max={Math.floor(MAX_ACTIVE_SECONDS / 60)} step={1} placeholder="Minutes" />
+            )}
+            {field === "myRating" && (
+                <Input {...control} type="number" inputMode="numeric" min={RATING_CONSTANTS.min} max={RATING_CONSTANTS.max}
+                    step={RATING_CONSTANTS.interval} placeholder="—" />
             )}
             {(changed || showDateInput) && (
                 <div className="d-flex align-items-center mt-1">

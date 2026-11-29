@@ -44,7 +44,7 @@ export default function DateTimeInput({
             />
             {!expanded && (
                 <Button variant="ghost" compact className="datetime-picker-trigger px-1"
-                    aria-label={`${label}: ${displayValue}`} aria-describedby={props["aria-describedby"]}
+                    aria-label={`${label}: ${displayValue.replace(/\n/g, " ")}`} aria-describedby={props["aria-describedby"]}
                     disabled={readOnly} onClick={openPicker}>
                     {displayValue}
                 </Button>

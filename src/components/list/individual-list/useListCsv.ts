@@ -39,6 +39,11 @@ export default function useListCsv(
         if (importVersion.current === version) setCsv(current => ({ ...current, ...change }));
     }
 
+    function reportImportError(version: number, reason: unknown, fallback: string) {
+        console.error(fallback, reason);
+        updateImport(version, { error: reason instanceof Error ? reason.message : fallback });
+    }
+
     async function readFile(selectedFile?: File) {
         resetCsvImport();
         const version = importVersion.current;
@@ -48,7 +53,7 @@ export default function useListCsv(
             const mapping = defaultCsvMapping(file.headers);
             updateImport(version, { file, mapping, unit: mapping.timeSpent === undefined ? "minutes" : "seconds" });
         } catch (reason) {
-            updateImport(version, { error: reason instanceof Error ? reason.message : "Could not read the CSV file." });
+            reportImportError(version, reason, "Could not read the CSV file.");
         }
     }
 
@@ -61,7 +66,7 @@ export default function useListCsv(
             const skipped = preview.rows.length - preview.items.length + duplicateProblemIds.length;
             updateImport(version, { result: `Imported ${added.length} · Skipped ${skipped}.` });
         } catch (reason) {
-            updateImport(version, { error: reason instanceof Error ? reason.message : "CSV import failed." });
+            reportImportError(version, reason, "Failed to import CSV.");
         }
     }
 
@@ -86,6 +91,7 @@ export default function useListCsv(
             result: csv.result,
             preview: preview && {
                 rows: preview.rows,
+                existingCount: preview.existingCount,
                 readyCount: preview.items.length,
                 skippedCount: preview.rows.length - preview.items.length,
             },

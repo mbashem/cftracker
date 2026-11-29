@@ -17,7 +17,7 @@ The list capacity is configured in [`configs/lists.go`](configs/lists.go), along
 
 The middleware reads the bounded body through `http.MaxBytesReader` before any JSON decoder runs, then supplies the buffered bytes to the handler. A request at the exact cap passes the body check. Oversized bodies, including chunked requests and valid JSON padded with whitespace, receive `413` with the applicable cap in the message. Other body-read failures return `400` without exposing transport details. Bulk add also checks the item count while decoding records and rejects an oversized array with `400` before decoding the first item over the limit.
 
-For 1,000 records with 100 code points per problem ID and 512 per note, four-byte UTF-8 characters use about 2.47 MiB including the other practice fields and JSON structure. The frontend sends compact JSON with `JSON.stringify`. Its longest single-character escapes can take six bytes per code point, bringing the conservative estimate to about 3.64 MiB. API clients must fit their encoded request within the collection cap.
+For 1,000 records with 100 code points per problem ID and 512 per note, four-byte UTF-8 characters use about 2.49 MiB including the other practice fields and JSON structure. The frontend sends compact JSON with `JSON.stringify`. Its longest single-character escapes can take six bytes per code point, bringing the conservative estimate to about 3.66 MiB. API clients must fit their encoded request within the collection cap.
 
 The cap limits bytes, not request duration or concurrent connections. The [HTTP server's read deadlines](README.md#http-server-lifecycle) separately bound slow headers and bodies; hosting proxy protections remain a deployment concern.
 
@@ -63,7 +63,7 @@ Quota errors use `409` because the stored collection is at capacity. They do not
 
 ## Existing data and deployment
 
-List organization requires migrations through version 7; see [list operations](LIST_OPERATIONS.md). Migration 7 backfills item counts, including oversized lists. Apply it with earlier item writers stopped so they cannot create counter drift. Inspect existing data before deployment. The following read-only checks identify records requiring review:
+List organization requires migrations through version 8. Migration 8 backfills item counts, including oversized lists. Apply it with earlier item writers stopped so they cannot create counter drift. Inspect existing data before deployment using the read-only checks below. See [list operations](LIST_OPERATIONS.md).
 
 ```sql
 SELECT user_id, COUNT(*) AS list_count

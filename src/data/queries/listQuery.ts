@@ -1,17 +1,21 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import { createBaseQuery } from './baseQuery';
+import { createBaseQuery, hasAuthenticatedAccount } from './baseQuery';
 import {
 	jsonToList, jsonToListItem, practiceToJson,
 	type List, type ListItem, type ListWithItem, type ListItemInput,
 	type ListAddResult, type ListMoveResult, type ListRemoveResult, type PracticeFields,
 } from '../../types/list';
-import type { UserState } from '../reducers/userSlice';
 
 export enum ListApiTags {
-	Lists = "Lists"
+	Lists = "Lists",
+	ProblemRating = "ProblemRating",
 }
 function IndividualPostTag(listId: number) {
 	return [{ "type": ListApiTags.Lists, "id": listId }];
+}
+
+export function problemRatingTag(problemId: string) {
+	return { type: ListApiTags.ProblemRating, id: problemId };
 }
 
 const baseQuery = createBaseQuery();
@@ -31,13 +35,12 @@ function readOrder({ order, rebalanced }: OrderResponse) {
 export const listApi = createApi({
 	reducerPath: 'listApi',
 	baseQuery: (args, api, extraOptions) => {
-		const { userList } = api.getState() as { userList: UserState };
-		if (userList.authenticationStatus !== 'authenticated' || !userList.user) {
+		if (!hasAuthenticatedAccount(api.getState())) {
 			return { error: { status: 401, data: { error: "Sign in to manage lists." } } };
 		}
 		return baseQuery(args, api, extraOptions);
 	},
-	tagTypes: [ListApiTags.Lists],
+	tagTypes: [ListApiTags.Lists, ListApiTags.ProblemRating],
 	endpoints: (builder) => ({
 		getAllLists: builder.query<List[], void>({
 			query: () => ({
@@ -82,7 +85,10 @@ export const listApi = createApi({
 					items,
 				};
 			},
-			providesTags: (_result, _error, arg, _meta) => IndividualPostTag(arg),
+			providesTags: (result, _error, arg) => [
+				...IndividualPostTag(arg),
+				...(result?.items.map(item => problemRatingTag(item.problemId)) ?? []),
+			],
 		}),
 		updateListName: builder.mutation<void, { listId: number; name: string; }>({
 			query: ({ listId, name }) => ({
@@ -122,6 +128,14 @@ export const listApi = createApi({
 				body: practiceToJson(patch),
 			}),
 			transformResponse: (response: { item: unknown }) => jsonToListItem(response.item),
+			async onQueryStarted({ listId, problemId }, { dispatch, queryFulfilled }) {
+				try {
+					const { data: { status, helpUsed, solvedOn, timeSpent, notes, difficulty, updatedAt } } = await queryFulfilled;
+					dispatch(updateCachedListItem(listId, problemId, { status, helpUsed, solvedOn, timeSpent, notes, difficulty, updatedAt }));
+				} catch {
+					// Failed writes leave the cached row unchanged.
+				}
+			},
 			invalidatesTags: (_result, _error, arg) => IndividualPostTag(arg.listId),
 		}),
 		moveListItems: builder.mutation<ListMoveResult, { listId: number; problemIds: string[]; beforeProblemId?: string }>({
@@ -151,5 +165,16 @@ export const listApi = createApi({
 		}),
 	}),
 });
+
+export function updateCachedListItem(
+	listId: number,
+	problemId: string,
+	changes: PracticeFields & Pick<ListItem, "updatedAt" | "myRating">,
+) {
+	return listApi.util.updateQueryData("getList", listId, list => {
+		const item = list.items.find(item => item.problemId === problemId);
+		if (item) Object.assign(item, changes);
+	}, false);
+}
 
 export const { useCreateListMutation, useGetListQuery } = listApi;

@@ -217,7 +217,7 @@ func (repository *Repository) BulkAdd(ctx context.Context, userID, listID int64,
 				return nil, ErrInvalidOperation
 			}
 		}
-		added, duplicates, err := insertItems(ctx, tx, listID, input, assignRanks(left, gap, len(input), right == nil))
+		added, duplicates, err := insertItems(ctx, tx, userID, listID, input, assignRanks(left, gap, len(input), right == nil))
 		if err != nil {
 			return nil, err
 		}
@@ -287,15 +287,24 @@ func insertionBounds(ctx context.Context, tx *sql.Tx, listID int64, before *stri
 // insertItems inserts nonduplicate rows in one statement and reports each conflicting input ID.
 // Assigned ranks identify input occurrences, including repeated IDs, without existing-item queries.
 // Only the nondeferrable primary key handles conflicts; position uniqueness remains deferred.
-func insertItems(ctx context.Context, tx *sql.Tx, listID int64, input []ListItem, ranks []int64) ([]ListItem, []string, error) {
-	arguments := []any{listID}
+func insertItems(ctx context.Context, tx *sql.Tx, userID, listID int64, input []ListItem, ranks []int64) ([]ListItem, []string, error) {
+	arguments := []any{listID, userID}
 	values := make([]string, len(input))
 	for index, item := range input {
 		n := len(arguments)
-		values[index] = fmt.Sprintf("($1,$%d,$%d,$%d::practice_status,$%d::practice_help,$%d::timestamptz,$%d::integer,$%d::text)", n+1, n+2, n+3, n+4, n+5, n+6, n+7)
-		arguments = append(arguments, item.ProblemId, ranks[index], item.Status, item.HelpUsed, item.SolvedOn, item.TimeSpent, item.Notes)
+		values[index] = fmt.Sprintf("($1,$%d,$%d,$%d::practice_status,$%d::practice_help,$%d::timestamptz,$%d::integer,$%d::text,$%d::practice_difficulty)", n+1, n+2, n+3, n+4, n+5, n+6, n+7, n+8)
+		arguments = append(arguments, item.ProblemId, ranks[index], item.Status, item.HelpUsed, item.SolvedOn, item.TimeSpent, item.Notes, item.Difficulty)
 	}
-	rows, err := tx.QueryContext(ctx, `INSERT INTO list_items(list_id,problem_id,position,status,help_used,solved_on,time_spent,notes) VALUES `+strings.Join(values, ",")+` ON CONFLICT ON CONSTRAINT list_items_pkey DO NOTHING RETURNING list_id, `+listItemColumns, arguments...)
+	query := `WITH inserted AS (
+		INSERT INTO list_items(list_id,problem_id,position,status,help_used,solved_on,time_spent,notes,difficulty)
+		VALUES ` + strings.Join(values, ",") + `
+		ON CONFLICT ON CONSTRAINT list_items_pkey DO NOTHING
+		RETURNING list_items.*
+	)
+	SELECT list_items.list_id, ` + listItemColumns + `, ratings.rating
+	FROM inserted AS list_items
+	LEFT JOIN user_problem_ratings AS ratings ON ratings.user_id = $2 AND ratings.problem_id = list_items.problem_id`
+	rows, err := tx.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, nil, err
 	}

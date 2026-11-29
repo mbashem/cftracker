@@ -7,8 +7,8 @@ import useProblemsStore from "../../../data/hooks/useProblemsStore";
 import useSubmissionsStore from "../../../data/hooks/useSubmissionsStore";
 import { selectProblemSubmissionStatuses } from "../../../data/hooks/problemSubmissionStatuses";
 import useAppNavigation from "../../../hooks/useAppNavigation";
-import type { List, ListItem, PracticeFields, PracticeHelp, PracticeStatus } from "../../../types/list";
-import { parseActiveMinutes, parseLocalSolvedOn, practiceError } from "./practiceFields";
+import type { List, ListItem, PracticeDifficulty, PracticeFields, PracticeHelp, PracticeStatus } from "../../../types/list";
+import { myRatingError, parseActiveMinutes, parseLocalSolvedOn, parseMyRating, practiceError } from "./practiceFields";
 import useListCsv from "./useListCsv";
 
 function initialDetails() {
@@ -16,7 +16,8 @@ function initialDetails() {
         filters: { search: "", status: "", help: "" },
         selection: new Set<string>(),
         copyTo: "",
-        busy: false,
+        bulkBusy: false,
+        savingProblemIds: new Set<string>(),
         announcement: "",
     };
 }
@@ -27,6 +28,7 @@ const practiceFieldPatch = {
     notes: (value: string) => ({ notes: value || null }),
     solvedOn: (value: string) => ({ solvedOn: parseLocalSolvedOn(value) }),
     timeSpent: (value: string) => ({ timeSpent: parseActiveMinutes(value) }),
+    difficulty: (value: string) => ({ difficulty: (value || null) as PracticeDifficulty | null }),
 } satisfies Record<keyof PracticeFields, (value: string) => PracticeFields>;
 
 export default function useIndividualListPage(listId: number, lists: readonly List[]) {
@@ -34,11 +36,12 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     const { navigateTo } = useAppNavigation();
     const { useGetListQuery, updateListItem, removeProblemsFromList, getListWithItems, addListItems } = useListApi();
     const { data: list, isLoading, isFetching = false, error } = useGetListQuery(listId);
-    const { problemsById } = useProblemsStore();
+    const { problemsById, setProblemRating } = useProblemsStore();
     const { submissions, hasCompleteHistory } = useSubmissionsStore();
     const { solved, attempted } = selectProblemSubmissionStatuses(submissions);
     const [details, setDetails] = useState(initialDetails);
-    const pendingWrite = useRef(false);
+    const pendingBulkWrite = useRef(false);
+    const pendingProblemWrites = useRef(new Set<string>());
 
     const { filters, selection, copyTo } = details;
     const items = list?.items ?? EMPTY_ARRAY;
@@ -60,7 +63,8 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     const selected = visible.filter(item => selection.has(item.problemId));
     const copyLists = lists.filter(candidate => candidate.id !== listId);
     const copyDestination = copyLists.find(candidate => String(candidate.id) === copyTo)?.id;
-    const busy = details.busy || isFetching;
+    const { bulkBusy, savingProblemIds } = details;
+    const busy = bulkBusy || savingProblemIds.size > 0 || isFetching;
 
     function changeFilters(change: Partial<typeof filters>) {
         setDetails(current => ({ ...current, filters: { ...current.filters, ...change }, selection: new Set() }));
@@ -83,21 +87,40 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         });
     }, []);
 
-    const write = useCallback(async <T,>(action: (activeId: number) => Promise<T>): Promise<T> => {
-        if (isFetching || pendingWrite.current) throw new Error("Wait for the current list change to finish.");
-        pendingWrite.current = true;
-        setDetails(current => ({ ...current, busy: true, announcement: "" }));
+    async function writeBulk<T>(action: (activeId: number) => Promise<T>): Promise<T> {
+        if (isFetching || pendingBulkWrite.current || pendingProblemWrites.current.size > 0) {
+            throw new Error("Wait for the current list change to finish.");
+        }
+        pendingBulkWrite.current = true;
+        setDetails(current => ({ ...current, bulkBusy: true, announcement: "" }));
         try {
             return await action(listId);
         } finally {
-            pendingWrite.current = false;
-            setDetails(current => ({ ...current, busy: false }));
+            pendingBulkWrite.current = false;
+            setDetails(current => ({ ...current, bulkBusy: false }));
         }
-    }, [isFetching, listId]);
+    }
+
+    const writeProblem = useCallback(async (problemId: string, action: () => Promise<unknown>) => {
+        const pending = pendingProblemWrites.current;
+        if (pendingBulkWrite.current || pending.has(problemId)) {
+            throw new Error("Wait for the current list change to finish.");
+        }
+        pending.add(problemId);
+        const started = new Set(pending);
+        setDetails(current => ({ ...current, savingProblemIds: started, announcement: "" }));
+        try {
+            await action();
+        } finally {
+            pending.delete(problemId);
+            const remaining = new Set(pending);
+            setDetails(current => ({ ...current, savingProblemIds: remaining }));
+        }
+    }, []);
 
     async function removeSelected() {
         const ids = new Set(selected.map(item => item.problemId));
-        const { removedProblemIds, absentProblemIds } = await write(id => removeProblemsFromList(id, [...ids]));
+        const { removedProblemIds, absentProblemIds } = await writeBulk(id => removeProblemsFromList(id, [...ids]));
         const alreadyRemoved = absentProblemIds.length ? ` · Already absent ${absentProblemIds.length}` : "";
         setDetails(current => ({
             ...current,
@@ -108,7 +131,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
 
     async function copySelected() {
         if (copyDestination === undefined) return;
-        await write(async () => {
+        await writeBulk(async () => {
             const destination = await getListWithItems(copyDestination);
             const existingIds = new Set(destination.items.map(item => item.problemId));
             const additions = selected.filter(item => !existingIds.has(item.problemId));
@@ -123,15 +146,23 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         const patch = practiceFieldPatch[field](value);
         const invalid = practiceError(patch);
         if (invalid !== undefined) throw new Error(invalid);
-        await write(id => updateListItem(id, problemId, patch));
+        await writeProblem(problemId, () => updateListItem(listId, problemId, patch));
         setDetails(current => ({ ...current, announcement: `Saved practice details for ${problemId}.` }));
-    }, [updateListItem, write]);
+    }, [listId, updateListItem, writeProblem]);
+
+    const saveMyRating = useCallback(async (problemId: string, value: string) => {
+        const rating = parseMyRating(value);
+        const invalid = myRatingError(rating);
+        if (invalid !== undefined) throw new Error(invalid);
+        await writeProblem(problemId, () => setProblemRating(problemId, rating));
+        setDetails(current => ({ ...current, announcement: `Saved My rating for ${problemId}.` }));
+    }, [setProblemRating, writeProblem]);
 
     const reportError = useCallback((reason: unknown) => {
         showErrorToast(reason instanceof Error ? reason.message : "Could not update this list.");
     }, [showErrorToast]);
 
-    const { csvImport, resetCsvImport, downloadCsv } = useListCsv(list, busy, additions => write(id => addListItems(id, additions)));
+    const { csvImport, resetCsvImport, downloadCsv } = useListCsv(list, busy, additions => writeBulk(id => addListItems(id, additions)));
 
     function addProblem() {
         navigateTo(Path.PROBLEMS, {
@@ -141,10 +172,10 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     }
 
     return {
-        list, isLoading, error, problemsById, effectiveStatus, busy, filters, changeFilters,
+        list, isLoading, error, problemsById, effectiveStatus, busy, bulkBusy, savingProblemIds, filters, changeFilters,
         visible, selection, selectedCount: selected.length, copyLists, selectVisible, selectItem, copyDestination,
         changeCopyDestination: (destination: string) => setDetails(current => ({ ...current, copyTo: destination })),
-        copySelected, removeSelected, savePracticeField, reportError, addProblem, downloadCsv, resetCsvImport,
+        copySelected, removeSelected, savePracticeField, saveMyRating, reportError, addProblem, downloadCsv, resetCsvImport,
         announcement: details.announcement, csvImport,
     };
 }

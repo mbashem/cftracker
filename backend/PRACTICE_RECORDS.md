@@ -6,7 +6,7 @@ The backend validates and stores supplied data. It does not fetch Codeforces sub
 
 ## Fields
 
-All five practice fields are nullable and appear explicitly in item responses, alongside the existing list item fields and the newly exposed `updated_at`.
+Practice fields are nullable and appear explicitly in item responses, alongside the existing list item fields and `updated_at`.
 
 | Field | Accepted values |
 | --- | --- |
@@ -15,6 +15,7 @@ All five practice fields are nullable and appear explicitly in item responses, a
 | `solved_on` | RFC 3339 date and time with a timezone, up to millisecond precision, or `null`. UTC years 0001–9999 are supported. Responses use UTC (`Z`). |
 | `time_spent` | Active seconds as a JSON integer from 0 through 2,147,483,647, or `null` |
 | `notes` | Plain text, at most 512 Unicode code points, or `null` |
+| `difficulty` | `easy`, `medium`, `hard`, or `null` for this list entry |
 
 Status and help are PostgreSQL enums with matching Go types. Values are case-sensitive. Null status means uninitialized, distinct from `not_started`. Null help means not recorded, distinct from `none`. Help is a single summary value in the order None → Test Case → Hint → Editorial → Solution: record the highest level used. Explicit edits may correct it downward or clear it.
 
@@ -25,7 +26,7 @@ All details are independent of status: notes and help can be recorded before sol
 `POST /api/v1/lists/:listId/items` is the sole add API, for both one problem and a batch. It requires authentication. The frontend wraps a single addition in an array; it never supplies positions. An optional top-level `before_problem_id` inserts all new items before one existing problem in request order; omitted or null means prepend. See [list operations](LIST_OPERATIONS.md) for rank allocation and anchor errors.
 
 ```json
-{"items":[{"problem_id":"1900A","status":"solved","help_used":"hint","solved_on":"2026-11-09T14:30:00Z","time_spent":2100,"notes":"Check the invariant first."}]}
+{"items":[{"problem_id":"1900A","status":"solved","help_used":"hint","solved_on":"2026-11-09T14:30:00Z","time_spent":2100,"notes":"Check the invariant first.","difficulty":"hard"}]}
 ```
 
 Success returns `200` with complete newly saved records in `added` and their positions in `order`. If `rebalanced` is true, `order` instead contains every list item's final position. A duplicate problem, whether already saved or repeated in the request, is skipped individually and reported in `duplicate_problem_ids`; other insertions succeed. Duplicate-only requests that pass the full-input quota check return `200` with no added records and an empty order unless rescaling occurred; a full list rejects them with `409`. Existing practice data is preserved. The backend does not pre-query existing IDs. Every request is validated before insertion, and capacity is checked up front using the locked stored count plus the complete input length, without discounting duplicates. Projected quota overflow rejects the whole request before any write. Admitted requests increment the stored counter only by rows actually inserted; other nonduplicate failures roll back the operation. See [list operations](LIST_OPERATIONS.md) for the full response contract.
@@ -34,7 +35,7 @@ The old single-add PUT route is removed. Deploy the matching frontend and backen
 
 ## Update an item
 
-`PATCH /api/v1/lists/:listId/item/:itemId` is the general item-update endpoint. Its currently editable fields are the five practice fields above; future editable fields can extend the same contract. Problem IDs cannot contain `/`. Percent-encode the problem ID as one path component. Omitted fields retain their saved values; explicit `null` clears any practice field, including status. Empty notes also clear notes. This endpoint has no initialization mode or conditional status-write behavior.
+`PATCH /api/v1/lists/:listId/item/:itemId` accepts the practice fields above. Future editable fields can extend the same contract. Problem IDs cannot contain `/`. Percent-encode the problem ID as one path component. Omitted fields retain their saved values. Explicit `null` clears any practice field. Empty notes also clear notes. This endpoint has no initialization mode or conditional status-write behavior.
 
 ```json
 {
@@ -49,10 +50,10 @@ Empty patches, unknown properties, list item/order/timestamp fields, and trailin
 
 ## Reads, errors, and limits
 
-`GET /api/v1/lists/:listId` retains its `message`, `list`, and `items` envelope and returns complete practice fields for every item. Empty lists remain `[]`. Items remain ordered by position, creation time, and problem ID.
+`GET /api/v1/lists/:listId` returns complete practice fields and the account's `my_rating` for each problem in the `items` envelope. Empty lists return `[]`. Items are ordered by position, creation time, and problem ID.
 
 - `400 {"error":"Invalid format"}`: invalid JSON, field types, or PATCH shape.
-- `400 {"error":"invalid practice fields"}`: invalid enum/date/time/text values. HTTP handlers validate and normalize practice fields before calling the repository. PostgreSQL constraints protect stored data.
+- `400 {"error":"invalid practice fields"}` reports invalid enum, timestamp, time, or notes values. HTTP handlers validate and normalize practice fields before calling the repository. PostgreSQL constraints protect stored data.
 - `401`: authentication required.
 - `404 {"error":"Item does not exist"}`: PATCH targets a missing item, missing list, or another user's item. These are intentionally indistinguishable. Other list operations retain their existing `List does not exist` response.
 - `409`: the stored item count plus complete input length exceeds capacity; nothing is inserted. For admitted requests, duplicate problems instead appear in the successful `200` response.
@@ -60,9 +61,17 @@ Empty patches, unknown properties, list item/order/timestamp fields, and trailin
 
 Existing list-name, account/list quotas, 16 KiB single-item body cap, authentication, and write-rate limits remain in force. No Codeforces ownership verification is needed to use lists.
 
+## Personal problem rating
+
+`PUT /api/v1/problems/:problemId/rating` is the only write endpoint for `my_rating` and works independently of list membership. It requires authentication and accepts a JSON integer from 800 through 3500 in steps of 100, such as `{"my_rating":1800}`. Send `{"my_rating":null}` to clear it. Both operations return `204` on success. Invalid requests return `400`.
+
+`user_problem_ratings` stores one value per account and problem. Each list shows the same personal rating for that problem. Removing an item or deleting its list leaves the rating available. Deleting the account removes its ratings.
+
+List add and item PATCH reject a supplied `my_rating` field. CSV export includes the saved rating for reference. CSV import applies list-specific practice fields such as difficulty.
+
 ## Migration and verification
 
-Migration `000005_add_list_item_practice` adds nullable columns without backfilling statuses or rewriting existing timestamps. Apply migrations before deploying the new backend. Clients use the bulk-add contract; item reads retain the existing practice fields.
+Migration `000005_add_list_item_practice` adds nullable practice columns. Existing items retain their timestamps and start with blank practice difficulty. Migration `000006_create_user_problem_ratings` creates the separate personal rating table. Version 9 renames saved `difficult` values to `hard` in place. CSV import also reads the old label and saves it as `hard`. Apply migrations through version 9 before deploying the matching backend and frontend.
 
 Rolling back version 5 permanently removes practice data and its enum types but preserves list items, positions, and timestamps. The named `list_items` rollback target remains version 3 and still removes the table. See [migration flow](MIGRATION_FLOW.md).
 

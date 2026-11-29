@@ -17,7 +17,7 @@ import (
 const (
 	testDatabaseURLKey = "TEST_DATABASE_URL"
 	databaseURLKey     = "DATABASE_URL"
-	expectedVersion    = 7
+	expectedVersion    = 9
 	queryTimeout       = 5 * time.Second
 )
 
