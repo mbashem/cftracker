@@ -69,6 +69,7 @@
           <li><a href="#github">GitHub OAuth</a></li>
           <li><a href="#users">Profile &amp; Codeforces</a></li>
           <li><a href="#lists">Lists &amp; items</a></li>
+          <li><a href="#problems">Problems</a></li>
           <li><a href="#errors">Errors &amp; limits</a></li>
           <li><a href="#sources">Source reference</a></li>
         </ul>
@@ -88,7 +89,7 @@
       <section id="routes" aria-labelledby="routes-heading">
         <h2 id="routes-heading">Endpoint index</h2>
         <div class="table-wrap"><table>
-          <caption>15 canonical endpoints. Protected endpoints operate on the authenticated user's account and lists.</caption>
+          <caption>Protected endpoints operate on the authenticated user's account and lists.</caption>
           <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">Access</th><th scope="col">Purpose</th></tr></thead>
           <tbody>
             <tr><td>GET</td><td><a href="#live"><code>/health/live</code></a></td><td>Public</td><td>Process liveness</td></tr>
@@ -107,6 +108,7 @@
             <tr><td>POST</td><td><a href="#item-add"><code>/api/v1/lists/:listId/items</code></a></td><td>Bearer</td><td>Insert problem</td></tr>
             <tr><td>PATCH</td><td><a href="#item-practice"><code>/api/v1/lists/:listId/item/:itemId</code></a></td><td>Bearer</td><td>Update item</td></tr>
             <tr><td>POST</td><td><a href="#item-delete"><code>/api/v1/lists/:listId/items/remove</code></a></td><td>Bearer</td><td>Remove problem</td></tr>
+            <tr><td>PUT</td><td><a href="#problem-rating"><code>/api/v1/problems/:problemId/rating</code></a></td><td>Bearer</td><td>Set or clear a personal problem rating</td></tr>
           </tbody>
         </table></div>
         <p>Compatibility aliases: <code>GET /v1/auth/github/login</code> and <code>GET /v1/auth/github/callback</code>. They behave like their canonical GitHub routes and share the same respective rate-limit budgets.</p>
@@ -174,7 +176,9 @@ curl "$API_BASE/user/profile" \
   "help_used": null,
   "solved_on": null,
   "time_spent": null,
-  "notes": null
+  "notes": null,
+  "difficulty": null,
+  "my_rating": null
 }</code></pre></div>
         </div>
         <p>Codeforces ownership is verified when <code>cf_handle</code> is nonempty and equals <code>cf_verified_handle</code>, ignoring case. There is no separate verification boolean. A stored verified handle can differ from the selected handle.</p>
@@ -312,7 +316,7 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
 {
   "message":"List fetched successfully",
   "list":{"id":5,"user_id":7,"name":"Practice","created_at":"2026-10-26T12:00:00Z"},
-  "items":[{"list_id":5,"problem_id":"1900A","position":0,"created_at":"2026-10-26T12:01:00Z","updated_at":"2026-10-26T12:01:00Z","status":null,"help_used":null,"solved_on":null,"time_spent":null,"notes":null}]
+  "items":[{"list_id":5,"problem_id":"1900A","position":0,"created_at":"2026-10-26T12:01:00Z","updated_at":"2026-10-26T12:01:00Z","status":null,"help_used":null,"solved_on":null,"time_spent":null,"notes":null,"difficulty":null,"my_rating":null}]
 }</code></pre>
           <p><strong>Database failures:</strong> <code>500</code> — <code>Failed to find the list</code> or <code>Failed to get list items</code>.</p>
         </article>
@@ -340,16 +344,17 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
         </article>
         <article class="endpoint" id="item-practice" data-method="PATCH" data-path="/api/v1/lists/:listId/item/:itemId">
           <h3>PATCH /api/v1/lists/:listId/item/:itemId</h3><span class="auth">Bearer token · JSON body</span>
-          <p>This general item-update endpoint currently accepts the five practice fields below. Future editable fields can extend the same endpoint. Supply only changed fields. Omitted fields stay unchanged; explicit null clears any practice field. Empty notes also clear notes. Reopening a solved item preserves omitted details. Unknown fields, empty patches, and trailing JSON are rejected.</p>
+          <p>This general item-update endpoint accepts the practice fields below. Future editable fields can extend the same endpoint. Supply only changed fields. Omitted fields stay unchanged. Explicit null clears any practice field. Empty notes also clear notes. Reopening a solved item preserves omitted details. Unknown fields, empty patches, and trailing JSON are rejected.</p>
           <pre><code>{"status":"in_progress","notes":null}</code></pre>
           <pre><code>HTTP 200
-{"message":"Item updated","item":{"list_id":5,"problem_id":"1900A","position":0,"created_at":"2026-10-26T12:01:00Z","updated_at":"2026-11-10T12:00:00Z","status":"in_progress","help_used":null,"solved_on":null,"time_spent":null,"notes":null}}</code></pre>
+{"message":"Item updated","item":{"list_id":5,"problem_id":"1900A","position":0,"created_at":"2026-10-26T12:01:00Z","updated_at":"2026-11-10T12:00:00Z","status":"in_progress","help_used":null,"solved_on":null,"time_spent":null,"notes":null,"difficulty":null,"my_rating":null}}</code></pre>
           <ul>
             <li><code>status</code>: <code>not_started</code>, <code>attempted</code>, <code>in_progress</code>, <code>solved</code>, or null (uninitialized).</li>
             <li><code>help_used</code>: <code>none</code>, <code>test_case</code>, <code>hint</code>, <code>editorial</code>, <code>solution</code>, or null (not recorded). Record the highest level used; explicit corrections may lower it.</li>
             <li><code>solved_on</code>: RFC 3339 date and time with a timezone, up to millisecond precision, or null. Responses use UTC (<code>Z</code>). Future timestamps are accepted.</li>
             <li><code>time_spent</code>: integer active seconds from 0 through 2,147,483,647, or null.</li>
             <li><code>notes</code>: plain text, at most 512 Unicode code points, or null. Whitespace/line breaks are preserved; invalid UTF-8 and NUL are rejected.</li>
+            <li><code>difficulty</code>: <code>easy</code>, <code>medium</code>, <code>hard</code>, or null for this list entry.</li>
           </ul>
           <p>No details are required by a solved status or inferred from it. Notes and help can be saved before solving. Practice updates explicitly maintain <code>updated_at</code> in SQL; even unchanged supplied values refresh it. Membership, order, and timestamps cannot be supplied in PATCH.</p>
           <p><strong>Errors:</strong> <code>400</code> — <code>Invalid format</code> or <code>invalid practice fields</code>; <code>404 {"error":"Item does not exist"}</code> for missing/inaccessible items or lists; <code>500</code> — <code>Failed to update item</code>. Existing body and write-rate limits apply. See <a href="PRACTICE_RECORDS.md">practice records</a> for migration and storage details.</p>
@@ -363,6 +368,15 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
           <p>Invalid input returns 400, inaccessible lists 404, and unexpected database failures 500. See <a href="LIST_OPERATIONS.md">list operations</a> for full contracts.</p>
         </article>
         <p>All list-specific routes reject nonnumeric or overflowing <code>listId</code> values with <code>400 {"error":"Invalid list Id"}</code>. Numeric IDs that do not identify an owned list return <code>404</code>.</p>
+      </section>
+
+      <section id="problems" aria-labelledby="problems-heading">
+        <h2 id="problems-heading">Problems</h2>
+        <article class="endpoint" id="problem-rating" data-method="PUT" data-path="/api/v1/problems/:problemId/rating">
+          <h3>PUT /api/v1/problems/:problemId/rating</h3><span class="auth">Bearer token · JSON body</span>
+          <pre><code>{"my_rating":1800}</code></pre>
+          <p>Updates the authenticated account's rating for this problem, including problems outside its lists. Accepts a JSON integer from 800 through 3500 in steps of 100 or null to clear. Returns <code>204</code> on success. List responses show the saved value as <code>my_rating</code>. See <a href="PRACTICE_RECORDS.md#personal-problem-rating">personal problem ratings</a>.</p>
+        </article>
       </section>
 
       <section id="errors" aria-labelledby="errors-heading">

@@ -1,5 +1,6 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type Theme from "../../../util/Theme";
+import useToast from "../../../hooks/useToast";
 import Loading from "../../common/display/Loading";
 import type { List } from "../../../types/list";
 import ListPracticeTable from "./components/ListPracticeTable";
@@ -15,8 +16,13 @@ interface Props {
 
 export default function IndividualListPage({ listId, lists, theme }: Props) {
   const details = useIndividualListPage(listId, lists);
-  const { list, visible, problemsById, busy } = details;
+  const { list, visible, problemsById, busy, announcement } = details;
+  const { showSuccessToast } = useToast();
   const selectionControl = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (announcement) showSuccessToast(announcement, 500);
+  }, [announcement, showSuccessToast]);
 
   if (details.isLoading) return <Loading />;
   if (list === undefined) return details.error === undefined ? null : <p role="alert">Failed to load this list.</p>;
@@ -46,18 +52,19 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
         onRemoved={() => selectionControl.current?.focus()}
         onError={details.reportError}
       />
-      <div role="status" aria-live="polite" className={details.announcement ? "mb-2" : "visually-hidden"}>{details.announcement}</div>
       <ListPracticeTable
         items={visible}
         selection={details.selection}
         problemsById={problemsById}
         theme={theme}
-        busy={busy}
+        bulkBusy={details.bulkBusy}
+        savingProblemIds={details.savingProblemIds}
         selectionControl={selectionControl}
         effectiveStatus={details.effectiveStatus}
         onSelectVisible={details.selectVisible}
         onSelectItem={details.selectItem}
         onSave={details.savePracticeField}
+        onSaveRating={details.saveMyRating}
         onError={details.reportError}
       />
       {visible.length === 0 && <p className="mt-2">{list.items.length === 0 ? "This list is empty." : "No problems match these filters."}</p>}

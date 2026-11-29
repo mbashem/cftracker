@@ -13,6 +13,7 @@ type ListItem struct {
 	Position  int64     `json:"position"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	MyRating  *int64    `json:"my_rating"`
 }
 
 // Field distinguishes an omitted JSON property from an explicit null.
@@ -41,23 +42,24 @@ func (field Field[T]) suppliedValue() *T {
 // ItemPatch is the partial-update contract for an item. New editable fields can
 // extend this type and the existing PATCH endpoint.
 type ItemPatch struct {
-	Status    Field[PracticeStatus] `json:"status"`
-	HelpUsed  Field[PracticeHelp]   `json:"help_used"`
-	SolvedOn  Field[string]         `json:"solved_on"`
-	TimeSpent Field[int64]          `json:"time_spent"`
-	Notes     Field[string]         `json:"notes"`
+	Status     Field[PracticeStatus]     `json:"status"`
+	HelpUsed   Field[PracticeHelp]       `json:"help_used"`
+	SolvedOn   Field[string]             `json:"solved_on"`
+	TimeSpent  Field[int64]              `json:"time_spent"`
+	Notes      Field[string]             `json:"notes"`
+	Difficulty Field[PracticeDifficulty] `json:"difficulty"`
 }
 
 // Empty reports whether the request supplies any editable property, including an explicit null.
 func (patch ItemPatch) Empty() bool {
-	return !patch.Status.Set && !patch.HelpUsed.Set && !patch.SolvedOn.Set && !patch.TimeSpent.Set && !patch.Notes.Set
+	return !patch.Status.Set && !patch.HelpUsed.Set && !patch.SolvedOn.Set && !patch.TimeSpent.Set && !patch.Notes.Set && !patch.Difficulty.Set
 }
 
 // Values extracts supplied values for validation; the patch retains presence bits needed for writes.
 func (patch ItemPatch) Values() Practice {
 	return Practice{
 		Status: patch.Status.suppliedValue(), HelpUsed: patch.HelpUsed.suppliedValue(), SolvedOn: patch.SolvedOn.suppliedValue(),
-		TimeSpent: patch.TimeSpent.suppliedValue(), Notes: patch.Notes.suppliedValue(),
+		TimeSpent: patch.TimeSpent.suppliedValue(), Notes: patch.Notes.suppliedValue(), Difficulty: patch.Difficulty.suppliedValue(),
 	}
 }
 
@@ -72,5 +74,6 @@ func (patch *ItemPatch) Normalize() error {
 	patch.SolvedOn.Value = values.SolvedOn
 	patch.TimeSpent.Value = values.TimeSpent
 	patch.Notes.Value = values.Notes
+	patch.Difficulty.Value = values.Difficulty
 	return nil
 }

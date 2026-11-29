@@ -98,6 +98,11 @@ function ProblemPage() {
         </Filter>
 
         <div className={"container p-0 pt-3 pb-3 " + theme.bg}>
+          {list && (
+            <p className="mb-2" role="status" aria-label="Selected list">
+              Adding problems to <strong className="text-break">{list.name}</strong>
+            </p>
+          )}
           <div className={"h-100 text-center pb-3 " + theme.bg}>
             {state.problemList.loading ? (
               <Loading />
@@ -112,7 +117,6 @@ function ProblemPage() {
                 filterState={filterState}
                 showAddToList={showAddToList}
                 showListPicker={isBackendAccessEnabled() && isAuthenticated && !showAddToList}
-                list={list}
                 addToList={(id) => { void addProblemToList(id).catch(error => showErrorToast(error?.message ?? "Could not add problem to list.")); }}
                 problemsAddedToList={problemsAddedToList}
                 deleteFromList={(id) => { void deleteProblemFromList(id).catch(error => showErrorToast(error?.message ?? "Could not remove problem from list.")); }}

@@ -31,3 +31,7 @@ func NormalizeListName(name string) (string, error) {
 	}
 	return name, nil
 }
+
+func ValidProblemID(id string) bool {
+	return id != "" && utf8.ValidString(id) && !strings.ContainsAny(id, "/\x00") && utf8.RuneCountInString(id) <= 100
+}

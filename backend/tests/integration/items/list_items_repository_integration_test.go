@@ -16,6 +16,7 @@ import (
 	"github.com/mbashem/cftracker/backend/internal/limits"
 	"github.com/mbashem/cftracker/backend/internal/lists"
 	listitems "github.com/mbashem/cftracker/backend/internal/lists/items"
+	"github.com/mbashem/cftracker/backend/internal/problems"
 	"github.com/mbashem/cftracker/backend/internal/users"
 	testutil "github.com/mbashem/cftracker/backend/tests/support"
 )
@@ -26,7 +27,7 @@ const (
 	integrationMissingItemListID = int64(999999)
 )
 
-const savedPracticeJSON = `{"status":"solved","help_used":"editorial","solved_on":"2024-02-29T20:30:01.234+06:00","time_spent":2100,"notes":"  Invariant\n界  "}`
+const savedPracticeJSON = `{"status":"solved","help_used":"editorial","solved_on":"2024-02-29T20:30:01.234+06:00","time_spent":2100,"notes":"  Invariant\n界  ","difficulty":"hard"}`
 
 type listItemIntegrationState struct {
 	database       *sql.DB
@@ -229,6 +230,11 @@ func TestPracticeRepositoryPersistence(t *testing.T) {
 	database := testutil.OpenTestDB(t)
 	state := newListItemIntegrationState(t, database)
 	original := listitems.ListItem{ListId: state.ownerListID, ProblemId: "1900A", Position: 7}
+	rating := int64(1800)
+	ratings := problems.NewMyRatingRepository(database, configs.DefaultDatabaseTimeout)
+	if err := ratings.SetProblemRating(t.Context(), state.ownerID, original.ProblemId, &rating); err != nil {
+		t.Fatal(err)
+	}
 	if err := json.Unmarshal([]byte(savedPracticeJSON), &original.Practice); err != nil {
 		t.Fatal(err)
 	}
@@ -237,6 +243,9 @@ func TestPracticeRepositoryPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	original = added.Added[0]
+	if original.MyRating == nil || *original.MyRating != 1800 {
+		t.Fatalf("BulkAdd did not return the saved rating: %+v", original.MyRating)
+	}
 	if original.SolvedOn == nil || *original.SolvedOn != "2024-02-29T14:30:01.234Z" {
 		t.Fatalf("BulkAdd did not return the solve time in UTC: %+v", original.SolvedOn)
 	}
@@ -247,6 +256,13 @@ func TestPracticeRepositoryPersistence(t *testing.T) {
 	independent := createIntegrationListItem(t, state.repository, state.ownerID, otherListID, original.ProblemId, 0)
 	if !reflect.DeepEqual(independent.Practice, listitems.Practice{}) {
 		t.Fatalf("new list inherited practice: %+v", independent)
+	}
+	if independent.MyRating == nil || *independent.MyRating != rating {
+		t.Fatalf("second list did not share the rating: %+v", independent.MyRating)
+	}
+	foreign := createIntegrationListItem(t, state.repository, state.otherUserID, state.otherListID, original.ProblemId, 0)
+	if foreign.MyRating != nil {
+		t.Fatal("another account received the rating")
 	}
 	if _, err := database.ExecContext(t.Context(), `UPDATE list_items SET updated_at = '2000-01-01' WHERE list_id=$1`, state.ownerListID); err != nil {
 		t.Fatal(err)
@@ -272,11 +288,11 @@ func TestPracticeRepositoryPersistence(t *testing.T) {
 	if !reopened.UpdatedAt.After(original.UpdatedAt) || !reflect.DeepEqual(*reopened, want) {
 		t.Fatalf("reopened = %+v, want preserved details %+v and newer timestamp", reopened, want)
 	}
-	updated, err := state.repository.Update(t.Context(), state.ownerID, original.ListId, original.ProblemId, practicePatch(t, `{"time_spent":0,"help_used":"none","notes":null}`))
-	if err != nil || updated.Notes != nil || updated.TimeSpent == nil || *updated.TimeSpent != 0 || updated.HelpUsed == nil || *updated.HelpUsed != listitems.HelpNone || !reflect.DeepEqual(updated.SolvedOn, original.SolvedOn) {
+	updated, err := state.repository.Update(t.Context(), state.ownerID, original.ListId, original.ProblemId, practicePatch(t, `{"time_spent":0,"help_used":"none","notes":null,"difficulty":"easy"}`))
+	if err != nil || updated.Notes != nil || updated.TimeSpent == nil || *updated.TimeSpent != 0 || updated.HelpUsed == nil || *updated.HelpUsed != listitems.HelpNone || !reflect.DeepEqual(updated.SolvedOn, original.SolvedOn) || updated.Difficulty == nil || *updated.Difficulty != listitems.DifficultyEasy {
 		t.Fatalf("zero/none/null update = %+v, error = %v", updated, err)
 	}
-	cleared, err := state.repository.Update(t.Context(), state.ownerID, original.ListId, original.ProblemId, practicePatch(t, `{"status":null,"help_used":null,"solved_on":null,"time_spent":null,"notes":null}`))
+	cleared, err := state.repository.Update(t.Context(), state.ownerID, original.ListId, original.ProblemId, practicePatch(t, `{"status":null,"help_used":null,"solved_on":null,"time_spent":null,"notes":null,"difficulty":null}`))
 	if err != nil || !reflect.DeepEqual(cleared.Practice, listitems.Practice{}) || !cleared.CreatedAt.Equal(original.CreatedAt) {
 		t.Fatalf("cleared = %+v, error = %v", cleared, err)
 	}
@@ -308,6 +324,9 @@ func TestPracticeRepositoryPersistence(t *testing.T) {
 	readded := createIntegrationListItem(t, state.repository, state.ownerID, original.ListId, original.ProblemId, 0)
 	if !reflect.DeepEqual(readded.Practice, listitems.Practice{}) {
 		t.Fatal("remove and re-add retained practice data")
+	}
+	if readded.MyRating == nil || *readded.MyRating != rating {
+		t.Fatal("remove and re-add lost the personal rating")
 	}
 	if _, err := state.repository.Update(t.Context(), state.ownerID, original.ListId, original.ProblemId, practicePatch(t, savedPracticeJSON)); err != nil {
 		t.Fatal(err)
@@ -395,6 +414,7 @@ func TestPracticeDatabaseConstraints(t *testing.T) {
 		{"negative time", "time_spent=$1", "23514", -1},
 		{"overflow time", "time_spent=$1", "22003", int64(2147483648)},
 		{"overlong notes", "notes=$1", "23514", strings.Repeat("界", 513)},
+		{"previous difficulty enum value", "difficulty=$1", "22P02", "difficult"},
 		{"infinite timestamp", "solved_on=$1", "23514", "infinity"},
 		{"out of API UTC range", "solved_on=$1", "23514", "10000-01-01T00:00:00Z"},
 	} {
@@ -402,6 +422,11 @@ func TestPracticeDatabaseConstraints(t *testing.T) {
 			_, err := database.ExecContext(t.Context(), `UPDATE list_items SET `+testCase.assignment+` WHERE list_id=$2 AND problem_id=$3`, testCase.value, item.ListId, item.ProblemId)
 			testutil.AssertPostgresErrorCode(t, err, testCase.code)
 		})
+	}
+	ratings := problems.NewMyRatingRepository(database, configs.DefaultDatabaseTimeout)
+	for _, rating := range []int64{700, 3600, 1850} {
+		err := ratings.SetProblemRating(t.Context(), state.ownerID, item.ProblemId, &rating)
+		testutil.AssertPostgresErrorCode(t, err, "23514")
 	}
 	if _, err := state.repository.Update(t.Context(), state.ownerID, item.ListId, item.ProblemId, practicePatch(t, `{"notes":"`+strings.Repeat("界", 512)+`","solved_on":"9999-12-31T23:59:59.999Z","time_spent":2147483647}`)); err != nil {
 		t.Fatal(err)

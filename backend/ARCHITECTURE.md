@@ -265,7 +265,11 @@ Names are required and trimmed; empty names and names longer than 100 Unicode ch
 
 Bulk addition skips duplicate problems individually and retains successful insertions, returning duplicate occurrences in `duplicate_problem_ids`. It does not pre-query existing problems. Before any insertion, the locked stored item count plus the complete input length must fit capacity, without discounting duplicates. Otherwise the entire request returns `409`. Admitted batches increment the counter only by rows actually inserted; other failures still roll back the operation. Duplicate list names still produce generic `500` failures below quota. New list items exceeding quota return `409`. Removing an absent item from an existing owned list succeeds. Accounts can hold at most 20 lists, each with at most 1,000 items. Transactional parent-row locks serialize quota checks; account list creation uses a bounded count, while item creation reads the internal `lists.item_count` added by migration 7. Repository additions/removals update that counter in the same transaction as their actual item changes, without triggers. The counter is not part of the list JSON model. Names contain 1–100 Unicode characters after trimming. Reads return full names and complete collections without read-time limits. Collection sizes rely on write-time quotas; existing data and direct SQL/imports must satisfy those invariants and maintain the stored item count. See [usage limits](USAGE_LIMITS.md). Group moves to a shared destination are supported; there is no pagination, problem metadata lookup, or Codeforces ownership requirement for using lists. List IDs are parsed as signed 64-bit integers; zero/negative IDs normally reach the repository and produce `404`.
 
-Add-item accepts nullable `status`, `help_used`, `solved_on`, `time_spent` (active seconds), and `notes`. The general item PATCH currently accepts these practice fields; future editable fields can extend the same endpoint and repository `Update` method. It builds assignments and parameters only for supplied fields and explicitly sets `updated_at = CURRENT_TIMESTAMP`. List item and ordering changes remain outside this part. The backend performs no CF initialization or submission fetching. See [practice records](PRACTICE_RECORDS.md) for enum values, validation, clearing semantics, examples, and repository boundaries.
+Add and item PATCH accept nullable `status`, `help_used`, `solved_on`, `time_spent` (active seconds), `notes`, and `difficulty`. Item PATCH builds assignments for supplied fields and explicitly updates `updated_at`. List item responses include the saved `my_rating` via a join on account and problem ID. See [practice records](PRACTICE_RECORDS.md) for validation and storage.
+
+### Protected problem routes
+
+`PUT /api/v1/problems/:problemId/rating` sets or clears the authenticated account's personal rating for a problem. Send `{"my_rating":1800}` to set it or `{"my_rating":null}` to clear it. The route returns `204` on success and works independently of list membership. See [personal problem ratings](PRACTICE_RECORDS.md#personal-problem-rating).
 
 ### JSON models
 
@@ -291,7 +295,7 @@ There is no `cf_verified` field. A new account has empty Codeforces handles. The
 ```json
 {
   "list": {"id": 12, "user_id": 7, "name": "Practice", "created_at": "2026-10-09T12:00:00Z"},
-  "item": {"list_id": 12, "problem_id": "1900A", "position": 0, "created_at": "2026-10-09T12:01:00Z", "updated_at": "2026-10-09T12:01:00Z", "status": null, "help_used": null, "solved_on": null, "time_spent": null, "notes": null}
+  "item": {"list_id": 12, "problem_id": "1900A", "position": 0, "created_at": "2026-10-09T12:01:00Z", "updated_at": "2026-10-09T12:01:00Z", "status": null, "help_used": null, "solved_on": null, "time_spent": null, "notes": null, "difficulty": null, "my_rating": null}
 }
 ```
 
@@ -529,7 +533,7 @@ The list-with-items response uses two separate reads, not a transaction or a gua
 
 ### UML data model
 
-The classes below represent database tables, not the narrower HTTP models. A list has one owning user; an item has one list. Both foreign keys use `ON DELETE CASCADE`.
+The classes below represent database tables. Lists and personal ratings belong to users. List items belong to lists. These foreign keys use `ON DELETE CASCADE`.
 
 ```mermaid
 classDiagram
@@ -563,9 +567,16 @@ classDiagram
         timestamptz solved_on
         int time_spent
         text notes
+        practice_difficulty difficulty
+    }
+    class UserProblemRatings {
+        int user_id PK_FK
+        varchar problem_id PK
+        smallint rating
     }
     Users "1" --> "0..*" Lists : owns
     Lists "1" --> "0..*" ListItems : contains
+    Users "1" --> "0..*" UserProblemRatings : rates
 ```
 
 | Migration | Result |
@@ -574,9 +585,13 @@ classDiagram
 | `000002_create_users` | Users, unique GitHub ID, verified-handle default `''`, and automatic user `updated_at` trigger. |
 | `000003_create_lists` | User-owned lists; unique `(user_id, name)`; cascading user foreign key. |
 | `000004_create_list_items` | Composite primary key `(list_id, problem_id)`; cascading list foreign key. |
-| `000005_add_list_item_practice` | Nullable practice fields, status/help enums, and date/time/text constraints; existing entries remain uninitialized. |
+| `000005_add_list_item_practice` | Nullable list-specific practice fields and enums. |
+| `000006_create_user_problem_ratings` | Personal problem ratings keyed by account and problem. |
+| `000007_sparse_list_order` | Sparse item positions and position constraints. |
+| `000008_add_list_item_count` | Stored item counters with a backfill. |
+| `000009_rename_practice_difficulty` | Renames `difficult` to `hard`. |
 
-The expected current application migration version is `5`. Migration state is tracked in `schema_migrations`; table rollback targets and file checksums are in `migration_meta`. List and item timestamps have defaults but no automatic update trigger; practice updates explicitly maintain the item's `updated_at` in SQL. User updates do have a timestamp trigger. There is no problems table, stored provider access token, persisted challenge token, or persisted verification boolean.
+The expected current application migration version is `9`. Migration state is tracked in `schema_migrations`; table rollback targets and file checksums are in `migration_meta`. List and item timestamps have defaults but no automatic update trigger; practice updates explicitly maintain the item's `updated_at` in SQL. User updates do have a timestamp trigger. There is no problems table, stored provider access token, persisted challenge token, or persisted verification boolean.
 
 The verified-handle schema is folded into migration 2 for the explicitly disposable backend database. A database created from the previous migration history needs the separately agreed recreation procedure; do not apply that assumption to the main application database or to future production data. Once this history is deployed/shared, follow the immutable migration workflow described in [MIGRATION_FLOW.md](MIGRATION_FLOW.md).
 

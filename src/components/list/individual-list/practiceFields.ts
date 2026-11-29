@@ -1,7 +1,8 @@
 import {
-    PRACTICE_STATUS_LABELS, PRACTICE_HELP_LABELS,
-    type PracticeFields, type PracticeStatus, type PracticeHelp,
+    PRACTICE_STATUS_LABELS, PRACTICE_HELP_LABELS, PRACTICE_DIFFICULTY_LABELS,
+    type PracticeFields, type PracticeStatus, type PracticeHelp, type PracticeDifficulty,
 } from "../../../types/list";
+import { RATING_CONSTANTS, RATING_LABELS } from "../../../util/cf";
 
 export const LIST_CAPACITY = 1_000;
 export const MAX_ACTIVE_SECONDS = 2_147_483_647;
@@ -9,6 +10,7 @@ export const MAX_NOTES_LENGTH = 512;
 
 export const STATUS_OPTIONS = Object.entries(PRACTICE_STATUS_LABELS) as [PracticeStatus, string][];
 export const HELP_OPTIONS = Object.entries(PRACTICE_HELP_LABELS) as [PracticeHelp, string][];
+export const DIFFICULTY_OPTIONS = Object.entries(PRACTICE_DIFFICULTY_LABELS) as [PracticeDifficulty, string][];
 
 function utcTimestamp(date: Date) {
     return date.toISOString().replace(/(\.\d*?[1-9])0+Z$|\.000Z$/, "$1Z");
@@ -69,6 +71,19 @@ export function practiceError({ solvedOn, timeSpent, notes }: PracticeFields) {
     if (notes != null && (notes.includes("\0") || [...notes].length > MAX_NOTES_LENGTH)) {
         return "Notes must contain at most 512 characters and contain no null characters.";
     }
+}
+
+export function myRatingError(rating?: number | null) {
+    if (rating != null && !RATING_LABELS.includes(rating)) {
+        const { min, max, interval } = RATING_CONSTANTS;
+        return `My rating must be between ${min} and ${max} in steps of ${interval}.`;
+    }
+}
+
+export function parseMyRating(value: string) {
+    const input = value.trim();
+    if (input === "") return null;
+    return /^\d+$/.test(input) ? Number(input) : NaN;
 }
 
 export function formatActiveMinutes(seconds: number) {

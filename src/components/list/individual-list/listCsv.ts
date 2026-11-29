@@ -1,7 +1,7 @@
-import type { ListItemInput } from "../../../types/list";
-import { HELP_OPTIONS, STATUS_OPTIONS, normalizeSolvedOn, practiceError } from "./practiceFields";
+import type { ListItem, ListItemInput } from "../../../types/list";
+import { DIFFICULTY_OPTIONS, HELP_OPTIONS, STATUS_OPTIONS, normalizeSolvedOn, practiceError } from "./practiceFields";
 
-export const CSV_FIELDS = [
+const BASE_CSV_FIELDS = [
     ["problemId", "Problem ID", "problem_id"],
     ["status", "Status", "status"],
     ["helpUsed", "Help used", "help_used"],
@@ -10,9 +10,14 @@ export const CSV_FIELDS = [
     ["notes", "Notes", "notes"],
 ] as const;
 
+export const CSV_FIELDS = [
+    ...BASE_CSV_FIELDS,
+    ["difficulty", "Practice difficulty", "difficulty"],
+] as const;
+
 type CsvField = typeof CSV_FIELDS[number][0];
 export type CsvMapping = Partial<Record<CsvField, number>>;
-const EXPORT_HEADERS = CSV_FIELDS.map(([, , header]) => header);
+const EXPORT_HEADERS = [...BASE_CSV_FIELDS.map(([, , header]) => header), "my_rating", "difficulty"];
 const LEGACY_ESCAPE_HEADER = "cftracker_escaped_text";
 
 export function parseListCsv(text: string) {
@@ -89,12 +94,14 @@ export function previewListCsv(
     timeUnit: "seconds" | "minutes",
     existingIds: ReadonlySet<string>,
 ) {
-    const seen = new Set(existingIds);
+    const seen = new Set<string>();
     const legacyEscapeColumn = headers.indexOf(LEGACY_ESCAPE_HEADER);
-    const hasExportHeaders = headers.length === EXPORT_HEADERS.length
-        && EXPORT_HEADERS.every((header, index) => headers[index] === header);
+    // Older exports omitted the rating or difficulty column at the end.
+    const hasExportHeaders = headers.length >= BASE_CSV_FIELDS.length && headers.length <= EXPORT_HEADERS.length
+        && headers.every((header, index) => header === EXPORT_HEADERS[index]);
     const items: ListItemInput[] = [];
     const rows: { number: number; problemId: string; result: string }[] = [];
+    let existingCount = 0;
     for (const [index, row] of records.entries()) {
         if (row.every(cell => cell === "")) continue;
         const cell = (key: CsvField) => row[mapping[key] ?? -1] ?? "";
@@ -109,6 +116,7 @@ export function previewListCsv(
         const problemId = text("problemId", "problem_id").replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
         const statusText = cell("status").trim().toLowerCase();
         const helpText = cell("helpUsed").trim().toLowerCase();
+        const difficultyText = cell("difficulty").trim().toLowerCase();
         const timeText = cell("timeSpent").trim();
         const solvedOn = cell("solvedOn").trim() || undefined;
         const item: ListItemInput = {
@@ -118,6 +126,7 @@ export function previewListCsv(
             solvedOn: solvedOn === undefined ? undefined : normalizeSolvedOn(solvedOn) ?? solvedOn,
             timeSpent: timeText === "" ? undefined : csvTime(timeText, timeUnit),
             notes: text("notes", "notes") || undefined,
+            difficulty: difficultyText === "difficult" ? "hard" : enumValue(difficultyText, DIFFICULTY_OPTIONS),
         };
         let result = "Ready";
         if (row.length !== headers.length) result = "Column count differs from the header.";
@@ -125,7 +134,11 @@ export function previewListCsv(
             result = "Enter a problem ID of 1–100 characters without slashes or null characters.";
         } else if (statusText && item.status === undefined) result = "Unknown status.";
         else if (helpText && item.helpUsed === undefined) result = "Unknown help level.";
-        else if (seen.has(problemId)) result = existingIds.has(problemId) ? "Already in this list." : "Repeated problem ID.";
+        else if (difficultyText && item.difficulty === undefined) result = "Unknown practice difficulty.";
+        else if (existingIds.has(problemId)) {
+            existingCount++;
+            result = "Already in this list.";
+        } else if (seen.has(problemId)) result = "Repeated problem ID.";
         else {
             const error = practiceError(item);
             if (error !== undefined) result = error;
@@ -136,7 +149,7 @@ export function previewListCsv(
         }
         rows.push({ number: index + 2, problemId, result });
     }
-    return { rows, items };
+    return { rows, items, existingCount };
 }
 
 function spreadsheetText(value: string) {
@@ -144,12 +157,13 @@ function spreadsheetText(value: string) {
     return /^['\t\r\n]|^\s*[=+\-@＝＋－＠]/u.test(value) ? "'" + value : value;
 }
 
-export function exportListCsv(items: readonly ListItemInput[]) {
+export function exportListCsv(items: readonly (ListItemInput & Pick<ListItem, "myRating">)[]) {
     const rows: string[][] = [EXPORT_HEADERS];
     for (const item of items) {
         rows.push([
             spreadsheetText(item.problemId), item.status ?? "", item.helpUsed ?? "", item.solvedOn ?? "",
-            item.timeSpent?.toString() ?? "", spreadsheetText(item.notes ?? ""),
+            item.timeSpent?.toString() ?? "", spreadsheetText(item.notes ?? ""), item.myRating?.toString() ?? "",
+            item.difficulty ?? "",
         ]);
     }
     return rows.map(row => row.map(value => '"' + value.replace(/"/g, '""') + '"').join(",")).join("\r\n") + "\r\n";

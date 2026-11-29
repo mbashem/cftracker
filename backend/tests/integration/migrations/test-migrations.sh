@@ -74,8 +74,9 @@ assert_tables() {
 
 restore_latest() {
 	make --no-print-directory migrate-up
-	assert_version 7
+	assert_version 9
 	assert_tables t t t
+	assert_table user_problem_ratings t
 }
 
 expect_failure() {
@@ -146,11 +147,12 @@ restore_latest
 make --no-print-directory migrate-check
 make --no-print-directory migrate-down
 assert_tables f f f
+assert_table user_problem_ratings f
 expect_failure "Full rollback version check" "no migration" make --no-print-directory migrate-version
 restore_latest
 
 # Verify upgrading existing items leaves practice uninitialized and preserves timestamps.
-make --no-print-directory migrate direction=down steps=3
+make --no-print-directory migrate direction=down steps=5
 assert_version 4
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 WITH owner AS (
@@ -163,16 +165,17 @@ SELECT id, '1900A', 7, '2000-01-01', '2001-01-01' FROM owned_list;
 SQL
 make --no-print-directory migrate direction=up steps=1
 assert_version 5
+assert_table user_problem_ratings f
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM list_items WHERE problem_id = '1900A' AND position = 7
         AND created_at = TIMESTAMP '2000-01-01' AND updated_at = TIMESTAMP '2001-01-01'
         AND status IS NULL AND help_used IS NULL AND solved_on IS NULL
-        AND time_spent IS NULL AND notes IS NULL
+        AND time_spent IS NULL AND notes IS NULL AND difficulty IS NULL
     ) THEN RAISE EXCEPTION 'Practice migration changed existing item data'; END IF;
 END $$;
-UPDATE list_items SET status = 'solved', help_used = 'hint', notes = 'Rollback probe';
+UPDATE list_items SET status = 'solved', help_used = 'hint', notes = 'Rollback probe', difficulty = 'easy';
 SQL
 make --no-print-directory migrate direction=down steps=1
 assert_version 4
@@ -180,8 +183,9 @@ assert_tables t t t
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
-        AND table_name = 'list_items' AND column_name IN ('status', 'help_used', 'solved_on', 'time_spent', 'notes'))
-    OR to_regtype('public.practice_status') IS NOT NULL OR to_regtype('public.practice_help') IS NOT NULL
+        AND table_name = 'list_items' AND column_name IN ('status', 'help_used', 'solved_on', 'time_spent', 'notes', 'difficulty'))
+    OR to_regtype('public.practice_difficulty') IS NOT NULL OR to_regtype('public.practice_status') IS NOT NULL
+    OR to_regtype('public.practice_help') IS NOT NULL
     THEN RAISE EXCEPTION 'Practice rollback retained schema additions'; END IF;
     IF NOT EXISTS (SELECT 1 FROM list_items WHERE problem_id = '1900A' AND position = 7
         AND created_at = TIMESTAMP '2000-01-01' AND updated_at = TIMESTAMP '2001-01-01')
@@ -193,7 +197,7 @@ assert_version 5
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM list_items WHERE status IS NOT NULL OR help_used IS NOT NULL
-        OR solved_on IS NOT NULL OR time_spent IS NOT NULL OR notes IS NOT NULL)
+        OR solved_on IS NOT NULL OR time_spent IS NOT NULL OR notes IS NOT NULL OR difficulty IS NOT NULL)
     THEN RAISE EXCEPTION 'Reapplied practice migration populated defaults'; END IF;
 END $$;
 DELETE FROM users WHERE github_id = 99001;
@@ -203,8 +207,9 @@ restore_latest
 
 # Verify legacy position ties normalize deterministically, preserve practice/timestamps,
 # and survive sparse rollback/reapplication without deleting memberships.
-make --no-print-directory migrate direction=down steps=2
-assert_version 5
+make --no-print-directory migrate direction=down steps=3
+assert_version 6
+assert_table user_problem_ratings t
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 WITH owner AS (
     INSERT INTO users (github_id, github_username) VALUES (99002, 'order-migration') RETURNING id
@@ -225,8 +230,8 @@ DO $$ BEGIN
     THEN RAISE EXCEPTION 'Sparse migration changed order or practice data'; END IF;
 END $$;
 SQL
-make --no-print-directory migrate direction=down steps=2
-assert_version 5
+make --no-print-directory migrate direction=down steps=3
+assert_version 6
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN
     IF (SELECT count(*) FROM list_items WHERE notes='Preserve me'
@@ -237,9 +242,9 @@ SQL
 restore_latest
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DELETE FROM users WHERE github_id=99002"
 
-# Verify stored counters backfill populated and empty lists and survive rollback/reapplication.
-make --no-print-directory migrate direction=down steps=1
-assert_version 6
+# Verify counter backfill and the difficulty rename survive rollback and reapplication.
+make --no-print-directory migrate direction=down steps=2
+assert_version 7
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 WITH owner AS (
     INSERT INTO users (github_id, github_username) VALUES (99003, 'count-migration') RETURNING id
@@ -248,8 +253,8 @@ WITH owner AS (
     SELECT id, name FROM owner CROSS JOIN (VALUES ('Populated count'), ('Empty count')) AS input(name)
     RETURNING id, name
 )
-INSERT INTO list_items (list_id, problem_id, position, created_at, updated_at, status, notes)
-SELECT id, problem_id, position, '2000-01-01', '2001-01-01', 'solved', 'Preserve count data'
+INSERT INTO list_items (list_id, problem_id, position, created_at, updated_at, status, notes, difficulty)
+SELECT id, problem_id, position, '2000-01-01', '2001-01-01', 'solved', 'Preserve count data', 'difficult'
 FROM owned_lists CROSS JOIN (VALUES ('A', 1073741824::bigint), ('B', 2147483648::bigint)) AS input(problem_id, position)
 WHERE name='Populated count';
 SQL
@@ -263,17 +268,19 @@ DO $$ BEGIN
         AND created_at=TIMESTAMP '2000-01-01' AND updated_at=TIMESTAMP '2001-01-01'
         AND position=CASE problem_id WHEN 'A' THEN 1073741824::bigint ELSE 2147483648::bigint END) <> 2
     THEN RAISE EXCEPTION 'List count migration changed existing item data'; END IF;
+    IF (SELECT count(*) FROM list_items WHERE notes='Preserve count data' AND difficulty='hard') <> 2
+    THEN RAISE EXCEPTION 'Difficulty migration did not preserve the saved values as Hard'; END IF;
 END $$;
 SQL
-make --no-print-directory migrate direction=down steps=1
-assert_version 6
+make --no-print-directory migrate direction=down steps=2
+assert_version 7
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
         AND table_name='lists' AND column_name='item_count')
     THEN RAISE EXCEPTION 'List count rollback retained the counter'; END IF;
-    IF (SELECT count(*) FROM list_items WHERE notes='Preserve count data') <> 2
-    THEN RAISE EXCEPTION 'List count rollback lost items'; END IF;
+    IF (SELECT count(*) FROM list_items WHERE notes='Preserve count data' AND difficulty='difficult') <> 2
+    THEN RAISE EXCEPTION 'Rollback lost items or their previous difficulty'; END IF;
 END $$;
 SQL
 restore_latest
@@ -281,8 +288,47 @@ psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM lists WHERE item_count<>(SELECT count(*) FROM list_items WHERE list_id=lists.id))
     THEN RAISE EXCEPTION 'Reapplied list count migration produced incorrect counters'; END IF;
+    IF (SELECT count(*) FROM list_items WHERE notes='Preserve count data' AND difficulty='hard') <> 2
+    THEN RAISE EXCEPTION 'Reapplied difficulty migration did not restore Hard'; END IF;
 END $$;
 DELETE FROM users WHERE github_id=99003;
+SQL
+
+# Verify the named rating rollback preserves list practice data after reverting later migrations.
+psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+WITH owner AS (
+    INSERT INTO users (github_id, github_username) VALUES (99004, 'rating-migration') RETURNING id
+), owned_list AS (
+    INSERT INTO lists (user_id, name, item_count) SELECT id, 'Rating migration', 1 FROM owner RETURNING id, user_id
+), practice_item AS (
+    INSERT INTO list_items (list_id, problem_id, position, difficulty, notes)
+    SELECT id, '1900A', 1073741824, 'medium', 'Keep practice' FROM owned_list
+)
+INSERT INTO user_problem_ratings (user_id, problem_id, rating)
+SELECT user_id, '1900A', 1800 FROM owned_list;
+SQL
+make --no-print-directory migrate-down table=user_problem_ratings
+assert_version 5
+assert_table user_problem_ratings f
+psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM list_items JOIN lists ON list_items.list_id = lists.id
+        WHERE lists.name = 'Rating migration' AND problem_id = '1900A'
+          AND position = 0 AND difficulty = 'medium' AND notes = 'Keep practice')
+    THEN RAISE EXCEPTION 'Rating rollback changed existing practice data'; END IF;
+END $$;
+SQL
+restore_latest
+psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM user_problem_ratings)
+    THEN RAISE EXCEPTION 'Reapplied rating migration restored deleted ratings'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM lists JOIN list_items ON list_id = lists.id
+        WHERE lists.name = 'Rating migration' AND lists.item_count = 1 AND problem_id = '1900A'
+          AND position = 1073741824 AND difficulty = 'medium' AND notes = 'Keep practice')
+    THEN RAISE EXCEPTION 'Reapplying restored migrations changed the practice record'; END IF;
+END $$;
+DELETE FROM users WHERE github_id = 99004;
 SQL
 
 # Verify every registered named rollback from the latest migration.

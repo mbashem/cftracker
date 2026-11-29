@@ -4,10 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/mbashem/cftracker/backend/internal/limits"
@@ -57,19 +55,12 @@ func (batch *bulkItemBatch) UnmarshalJSON(data []byte) error {
 
 // decodeListJSON accepts one JSON value with known fields and returns a 400 on decoding failure.
 func decodeListJSON(context *gin.Context, value any) bool {
-	decoder := json.NewDecoder(context.Request.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(value); err != nil {
+	if err := middlewares.DecodeJSON(context.Request.Body, value); err != nil {
 		message := string(invalidFormat)
 		if errors.Is(err, items.ErrInvalidOperation) {
 			message = items.ErrInvalidOperation.Error()
 		}
 		context.JSON(http.StatusBadRequest, gin.H{"error": message})
-		return false
-	}
-	// Detect trailing content without decoding a second collection into memory.
-	if _, err := decoder.Token(); err != io.EOF {
-		context.JSON(http.StatusBadRequest, gin.H{"error": invalidFormat})
 		return false
 	}
 	return true
@@ -95,7 +86,7 @@ func (api *API) BulkAddHandler(context *gin.Context) {
 	input := make([]items.ListItem, len(request.Items))
 	for index, item := range request.Items {
 		id := strings.TrimSpace(item.ProblemID)
-		if id == "" || !utf8.ValidString(id) || strings.ContainsAny(id, "/\x00") || utf8.RuneCountInString(id) > 100 {
+		if !limits.ValidProblemID(id) {
 			writeListRepositoryError(context, items.ErrInvalidOperation, failedToAddItemToList)
 			return
 		}

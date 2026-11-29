@@ -1,6 +1,6 @@
 .practice-table {
     table-layout: fixed;
-    min-width: 63rem;
+    min-width: 78.75rem;
 }
 
 .practice-column-selection {
@@ -11,17 +11,33 @@
     width: 4.75rem;
 }
 
+.practice-column-name {
+    width: 11rem;
+}
+
 .practice-column-status {
-    width: 10rem;
+    width: 9rem;
 }
 
-.practice-column-help,
+.practice-column-help {
+    width: 8rem;
+}
+
 .practice-column-time {
-    width: 8.5rem;
+    width: 7rem;
 }
 
-.practice-column-date {
-    width: 9.25rem;
+.practice-column-date,
+.practice-date {
+    width: 6rem;
+}
+
+.practice-column-rating {
+    width: 5.5rem;
+}
+
+.practice-column-difficulty {
+    width: 8rem;
 }
 
 .practice-table th[scope="row"],

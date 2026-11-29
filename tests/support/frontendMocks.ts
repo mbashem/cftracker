@@ -40,6 +40,7 @@ interface FrontendMocks {
   logout: Mock<() => void>;
   showErrorToast: Mock<(message: string) => void>;
   showGeneralToast: Mock<(message: string) => void>;
+  showSuccessToast: Mock<(message: string) => void>;
   getListWithItems: Mock<(id: number) => Promise<ListWithItem>>;
 }
 
@@ -80,6 +81,7 @@ const frontend: FrontendMocks = vi.hoisted(() => ({
   logout: vi.fn(),
   showErrorToast: vi.fn(),
   showGeneralToast: vi.fn(),
+  showSuccessToast: vi.fn(),
   getListWithItems: vi.fn<(id: number) => Promise<ListWithItem>>(),
 }));
 
@@ -100,6 +102,7 @@ vi.mock("../../src/data/hooks/useProblemsStore", () => ({
       loading: frontend.loading, error: frontend.problemError,
     },
     problemsById: new Map(frontend.problems.map((problem) => [problem.id, problem])),
+    setProblemRating: async () => undefined,
     isProblemListLoading: frontend.loading, problemListError: frontend.problemError,
   }),
 }));
@@ -124,7 +127,9 @@ vi.mock("../../src/data/hooks/useListApi", () => ({
   }),
 }));
 vi.mock("../../src/hooks/useToast", () => ({
-  default: () => ({ showErrorToast: frontend.showErrorToast, showGeneralToast: frontend.showGeneralToast }),
+  default: () => ({
+    showErrorToast: frontend.showErrorToast, showGeneralToast: frontend.showGeneralToast, showSuccessToast: frontend.showSuccessToast,
+  }),
 }));
 vi.mock("../../src/data/hooks/useUserStore", () => ({
   default: () => ({
@@ -164,6 +169,7 @@ export function resetFrontendMocks() {
   frontend.logout.mockReset();
   frontend.showErrorToast.mockReset();
   frontend.showGeneralToast.mockReset();
+  frontend.showSuccessToast.mockReset();
   frontend.getListWithItems.mockReset().mockImplementation(async id => createList({ id, name: "Test list" }));
 }
 

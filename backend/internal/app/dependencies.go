@@ -10,6 +10,7 @@ import (
 	"github.com/mbashem/cftracker/backend/internal/health"
 	"github.com/mbashem/cftracker/backend/internal/lists"
 	"github.com/mbashem/cftracker/backend/internal/lists/items"
+	"github.com/mbashem/cftracker/backend/internal/problems"
 	"github.com/mbashem/cftracker/backend/internal/ratelimit"
 	"github.com/mbashem/cftracker/backend/internal/routes"
 	"github.com/mbashem/cftracker/backend/internal/users"
@@ -37,6 +38,7 @@ func newDependencies(config configs.Config, database *sql.DB) (routes.Dependenci
 			users.WithRateLimits(rateLimits)),
 		Lists: lists.NewAPI(lists.NewRepository(database, config.DatabaseTimeout),
 			items.NewRepository(database, config.DatabaseTimeout)),
+		Problems:   problems.NewAPI(problems.NewMyRatingRepository(database, config.DatabaseTimeout)),
 		RateLimits: rateLimits,
 	}, nil
 }

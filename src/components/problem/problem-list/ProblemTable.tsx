@@ -1,7 +1,6 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSort, faSortDown, faSortUp } from "@fortawesome/free-solid-svg-icons";
 import Problem from "../../../types/CF/Problem";
-import type { List } from "../../../types/list";
 import Theme from "../../../util/Theme";
 import { SortOrder, SortProblemBy } from "../../../util/sortMethods";
 import type { ProblemFilterState } from "../useProblemPage";
@@ -17,7 +16,6 @@ interface ProblemTableProps {
   attempted: Set<string>;
   showAddToList: boolean;
   showListPicker?: boolean;
-  list?: List;
   problemsAddedToList: Set<string>;
   sortList: (sortBy: SortProblemBy) => void;
   addToList: (id: string) => void;
@@ -34,7 +32,6 @@ function ProblemTable({
   attempted,
   showAddToList,
   showListPicker = false,
-  list,
   problemsAddedToList,
   sortList,
   addToList,
@@ -69,7 +66,9 @@ function ProblemTable({
               <div>{getSortIcon(SortProblemBy.SolveCount)}</div>
             </div>
           </th>
-          {(showAddToList || showListPicker) && <th scope="col">{showAddToList ? `Add To ${list?.name}` : "Lists"}</th>}
+          {(showAddToList || showListPicker) && (
+            <th scope="col" style={{ width: "7rem", maxWidth: "8rem" }}>List actions</th>
+          )}
         </tr>
       </thead>
       <tbody className={theme.bg}>
