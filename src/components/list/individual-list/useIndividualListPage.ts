@@ -7,9 +7,8 @@ import useProblemsStore from "../../../data/hooks/useProblemsStore";
 import useSubmissionsStore from "../../../data/hooks/useSubmissionsStore";
 import { selectProblemSubmissionStatuses } from "../../../data/hooks/problemSubmissionStatuses";
 import useAppNavigation from "../../../hooks/useAppNavigation";
-import type { List, ListItem, PracticeDifficulty, PracticeFields, PracticeHelp, PracticeStatus } from "../../../types/list";
+import type { List, ListItem, ListItemInput, PracticeDifficulty, PracticeFields, PracticeHelp, PracticeStatus } from "../../../types/list";
 import { myRatingError, parseActiveMinutes, parseLocalSolvedOn, parseMyRating, practiceError } from "./practiceFields";
-import useListCsv from "./useListCsv";
 
 function initialDetails() {
     return {
@@ -162,7 +161,9 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         showErrorToast(reason instanceof Error ? reason.message : "Could not update this list.");
     }, [showErrorToast]);
 
-    const { csvImport, resetCsvImport, downloadCsv } = useListCsv(list, busy, additions => writeBulk(id => addListItems(id, additions)));
+    function importItems(items: ListItemInput[]) {
+        return writeBulk(id => addListItems(id, items));
+    }
 
     function addProblem() {
         navigateTo(Path.PROBLEMS, {
@@ -175,8 +176,8 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         list, isLoading, error, problemsById, effectiveStatus, busy, bulkBusy, savingProblemIds, filters, changeFilters,
         visible, selection, selectedCount: selected.length, copyLists, selectVisible, selectItem, copyDestination,
         changeCopyDestination: (destination: string) => setDetails(current => ({ ...current, copyTo: destination })),
-        copySelected, removeSelected, savePracticeField, saveMyRating, reportError, addProblem, downloadCsv, resetCsvImport,
-        announcement: details.announcement, csvImport,
+        copySelected, removeSelected, savePracticeField, saveMyRating, reportError, addProblem, importItems,
+        announcement: details.announcement,
     };
 }
 

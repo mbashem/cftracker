@@ -1,5 +1,5 @@
-import type { ListItem, ListItemInput } from "../../../types/list";
-import { DIFFICULTY_OPTIONS, HELP_OPTIONS, STATUS_OPTIONS, normalizeSolvedOn, practiceError } from "./practiceFields";
+import type { ListAddResult, ListItem, ListItemInput, ListWithItem } from "../../../../types/list";
+import { DIFFICULTY_OPTIONS, HELP_OPTIONS, STATUS_OPTIONS, normalizeSolvedOn, practiceError } from "../practiceFields";
 
 const BASE_CSV_FIELDS = [
     ["problemId", "Problem ID", "problem_id"],
@@ -15,12 +15,33 @@ export const CSV_FIELDS = [
     ["difficulty", "Practice difficulty", "difficulty"],
 ] as const;
 
-type CsvField = typeof CSV_FIELDS[number][0];
+export type CsvField = typeof CSV_FIELDS[number][0];
 export type CsvMapping = Partial<Record<CsvField, number>>;
+export type CsvTimeUnit = "seconds" | "minutes";
+
+export interface CsvFile {
+    headers: string[];
+    records: string[][];
+}
+
+export interface CsvPreviewRow {
+    number: number;
+    problemId: string;
+    result: string;
+}
+
+export interface CsvImportBatch {
+    items: ListItemInput[];
+    skippedCount: number;
+    overCapacity: boolean;
+}
+
+export type ListCsvImporter = (items: ListItemInput[]) => Promise<ListAddResult>;
+
 const EXPORT_HEADERS = [...BASE_CSV_FIELDS.map(([, , header]) => header), "my_rating", "difficulty"];
 const LEGACY_ESCAPE_HEADER = "cftracker_escaped_text";
 
-export function parseListCsv(text: string) {
+export function parseListCsv(text: string): CsvFile {
     const rows: string[][] = [];
     let row: string[] = [];
     let field = "";
@@ -78,7 +99,7 @@ function enumValue<T extends string>(value: string, options: readonly [T, string
     return options.find(([key, label]) => key === value || label.toLowerCase() === value)?.[0];
 }
 
-function csvTime(value: string, unit: "seconds" | "minutes") {
+function csvTime(value: string, unit: CsvTimeUnit) {
     if (!/^\d+(\.\d+)?$/.test(value)) return NaN;
     const [whole, fraction = ""] = value.split(".");
     const decimal = fraction.replace(/0+$/, "");
@@ -89,9 +110,9 @@ function csvTime(value: string, unit: "seconds" | "minutes") {
 }
 
 export function previewListCsv(
-    { headers, records }: ReturnType<typeof parseListCsv>,
+    { headers, records }: CsvFile,
     mapping: CsvMapping,
-    timeUnit: "seconds" | "minutes",
+    timeUnit: CsvTimeUnit,
     existingIds: ReadonlySet<string>,
 ) {
     const seen = new Set<string>();
@@ -100,7 +121,7 @@ export function previewListCsv(
     const hasExportHeaders = headers.length >= BASE_CSV_FIELDS.length && headers.length <= EXPORT_HEADERS.length
         && headers.every((header, index) => header === EXPORT_HEADERS[index]);
     const items: ListItemInput[] = [];
-    const rows: { number: number; problemId: string; result: string }[] = [];
+    const rows: CsvPreviewRow[] = [];
     let existingCount = 0;
     for (const [index, row] of records.entries()) {
         if (row.every(cell => cell === "")) continue;
@@ -167,4 +188,14 @@ export function exportListCsv(items: readonly (ListItemInput & Pick<ListItem, "m
         ]);
     }
     return rows.map(row => row.map(value => '"' + value.replace(/"/g, '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+
+export function downloadListCsv({ name, items }: ListWithItem) {
+    const file = new Blob([exportListCsv(items)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const download = document.createElement("a");
+    download.href = url;
+    download.download = `${name}.csv`;
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 }
