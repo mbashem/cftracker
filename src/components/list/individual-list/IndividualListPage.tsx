@@ -32,13 +32,12 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
       {details.error !== undefined && <p role="alert">Could not refresh the list. Reload to see the latest records.</p>}
       <ListToolbar
         theme={theme}
+        list={list}
         busy={busy}
         filters={details.filters}
         onFilterChange={details.changeFilters}
         onAddProblem={details.addProblem}
-        csvImport={details.csvImport}
-        onImportOpen={details.resetCsvImport}
-        onExport={details.downloadCsv}
+        onImport={details.importItems}
       />
       <ListSelectionActions
         count={details.selectedCount}

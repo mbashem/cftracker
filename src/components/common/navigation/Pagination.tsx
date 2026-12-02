@@ -12,6 +12,8 @@ interface PaginationProps {
   theme: Theme;
   isRandomActive?: boolean;
   isLoading?: boolean;
+  compact?: boolean;
+  label?: string;
 }
 
 function Pagination(props: PaginationProps) {
@@ -47,16 +49,19 @@ function Pagination(props: PaginationProps) {
   }, [isRandomActive, props.perPage, props.totalCount]);
 
   return (
-    <nav aria-label="Page navigation example d-flex justify-content-center" style={{ height: "50px" }}>
+    <nav aria-label={props.label ?? "Page navigation"} style={props.compact ? undefined : { height: "50px" }}>
       <ul className="pagination m-0 d-flex justify-content-center">
         <li className={linkWrapperClassName}>
-          <button className={linkClassName} onClick={() => props.pageSelected(0)} disabled={!canGoPrevious} aria-disabled={!canGoPrevious}>
+          <button type="button" className={linkClassName} aria-label={props.compact ? "First page" : undefined}
+            onClick={() => props.pageSelected(0)} disabled={!canGoPrevious} aria-disabled={!canGoPrevious}>
             {"<<"}
           </button>
         </li>
         <li className={linkWrapperClassName}>
           <button
+            type="button"
             className={linkClassName}
+            aria-label={props.compact ? "Previous page" : undefined}
             onClick={() => props.pageSelected(selected - 1)}
             disabled={!canGoPrevious}
           >
@@ -65,7 +70,9 @@ function Pagination(props: PaginationProps) {
         </li>
         <li className={linkWrapperClassName}>
           <button
+            type="button"
             className={linkClassName}
+            aria-label={props.compact ? "Next page" : undefined}
             onClick={() => props.pageSelected(selected + 1)}
             disabled={!canGoNext}
           >
@@ -74,7 +81,9 @@ function Pagination(props: PaginationProps) {
         </li>
         <li className={linkWrapperClassName}>
           <button
+            type="button"
             className={linkClassName}
+            aria-label={props.compact ? "Last page" : undefined}
             onClick={() => props.pageSelected(pageCount - 1)}
             disabled={!canGoNext}
           >
@@ -86,52 +95,56 @@ function Pagination(props: PaginationProps) {
             Page {displayPage} of {pageCount}
           </span>
         </li>
-        <li className={linkWrapperClassName}>
-          <div className="pe-2" style={{ width: "200px" }}>
-            <InputNumber
-              header={"Go to page:"}
-              name={"gotoPage"}
-              value={displayPage}
-              min={1}
-              max={pageCount}
-              textClass={props.theme.bgText}
-              inputClass={props.theme.bgText}
-              onChange={(e) => {
-                if (isRandomModeDisabled || isLoading) return;
-                props.pageSelected(e - 1);
-              }}
-              disabled={isPageNavigationDisabled}
-            />
-          </div>
-        </li>
-        <li className={linkWrapperClassName}>
-          <div className="d-flex justify-content-between w-100">
-            <div className="input-group mb-3">
-              <div className="input-group-prepend">
-                <label className={"input-group-text " + props.theme.bgText} htmlFor={pageSizeSelectId}>
-                  Per Page
-                </label>
+        {!props.compact && (
+          <>
+            <li className={linkWrapperClassName}>
+              <div className="pe-2" style={{ width: "200px" }}>
+                <InputNumber
+                  header={"Go to page:"}
+                  name={"gotoPage"}
+                  value={displayPage}
+                  min={1}
+                  max={pageCount}
+                  textClass={props.theme.bgText}
+                  inputClass={props.theme.bgText}
+                  onChange={(e) => {
+                    if (isRandomModeDisabled || isLoading) return;
+                    props.pageSelected(e - 1);
+                  }}
+                  disabled={isPageNavigationDisabled}
+                />
               </div>
-              <select
-                id={pageSizeSelectId}
-                className={"custom-select " + props.theme.bgText}
-                value={isRandomActive ? 1 : props.perPage}
-                disabled={isPageSizeDisabled}
-                onChange={(e) => {
-                  if (props.pageSize) {
-                    props.pageSize(clampNumber(parseInt(e.target.value), 1, props.totalCount));
-                  }
-                }}
-              >
-                {pageSizeOptions.map((pageSize) => (
-                  <option key={pageSize} value={pageSize}>
-                    {pageSize}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </li>
+            </li>
+            <li className={linkWrapperClassName}>
+              <div className="d-flex justify-content-between w-100">
+                <div className="input-group mb-3">
+                  <div className="input-group-prepend">
+                    <label className={"input-group-text " + props.theme.bgText} htmlFor={pageSizeSelectId}>
+                      Per Page
+                    </label>
+                  </div>
+                  <select
+                    id={pageSizeSelectId}
+                    className={"custom-select " + props.theme.bgText}
+                    value={isRandomActive ? 1 : props.perPage}
+                    disabled={isPageSizeDisabled}
+                    onChange={(e) => {
+                      if (props.pageSize) {
+                        props.pageSize(clampNumber(parseInt(e.target.value), 1, props.totalCount));
+                      }
+                    }}
+                  >
+                    {pageSizeOptions.map((pageSize) => (
+                      <option key={pageSize} value={pageSize}>
+                        {pageSize}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </li>
+          </>
+        )}
       </ul>
     </nav>
   );
