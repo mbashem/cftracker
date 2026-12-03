@@ -69,6 +69,38 @@ func TestUsageLimitsIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("only one concurrent batch fits the remaining item capacity", func(t *testing.T) {
+		const batchSize = 2
+		ownerID, _ := resetListIntegrationState(t, database)
+		list := createIntegrationList(t, listRepository, ownerID, "owned")
+		seedQuotaItems(t, database, list.Id, limits.ItemsPerList-batchSize)
+		assertConcurrentQuota(t, limits.ErrItemQuota, func(index int) error {
+			batch := make([]items.ListItem, batchSize)
+			for itemIndex := range batch {
+				batch[itemIndex].ProblemId = fmt.Sprintf("batch-%d-%d", index, itemIndex)
+			}
+			_, err := itemRepository.BulkAdd(t.Context(), ownerID, list.Id, batch, nil)
+			return err
+		})
+		stored, err := itemRepository.GetItems(t.Context(), ownerID, list.Id)
+		if err != nil || len(stored) != limits.ItemsPerList {
+			t.Fatalf("stored items=%d error=%v", len(stored), err)
+		}
+		for index := 1; index < len(stored); index++ {
+			if stored[index].Position <= stored[index-1].Position {
+				t.Fatal("stored positions are not strictly increasing")
+			}
+		}
+		var itemCount, actualCount int
+		if err := database.QueryRowContext(t.Context(), `SELECT item_count,
+			(SELECT count(*) FROM list_items WHERE list_id=$1) FROM lists WHERE id=$1`, list.Id).Scan(&itemCount, &actualCount); err != nil {
+			t.Fatal(err)
+		}
+		if itemCount != limits.ItemsPerList || actualCount != limits.ItemsPerList {
+			t.Fatalf("stored item_count=%d actual count=%d, want %d", itemCount, actualCount, limits.ItemsPerList)
+		}
+	})
+
 	t.Run("reads return complete existing list collections without a read-time cap", func(t *testing.T) {
 		ownerID, _ := resetListIntegrationState(t, database)
 		seedQuotaLists(t, database, ownerID, limits.ListsPerUser+1)
@@ -174,6 +206,6 @@ func assertConcurrentQuota(t *testing.T, quota error, operation func(int) error)
 		}
 	}
 	if accepted != 1 {
-		t.Fatalf("accepted inserts=%d, want exactly 1 remaining slot", accepted)
+		t.Fatalf("accepted inserts=%d, want exactly 1 successful insert", accepted)
 	}
 }

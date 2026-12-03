@@ -9,7 +9,11 @@ test("problem cloning preserves metadata and creates independent tag arrays", ()
   problem.points = 500; problem.problemsetName = "set";
   const copy = problem.clone();
   expect(copy.solvedCount).toBe(42); expect(copy.points).toBe(500); expect(copy.problemsetName).toBe("set");
-  copy.setTags(["math"]); expect(problem.getTags()).toEqual(["dp"]);
+  expect(copy.tags).toEqual(["dp"]);
+  copy.tags.push("math");
+  expect(problem.tags).toEqual(["dp"]);
+  copy.setTags(["math"]);
+  expect(copy.getTags()).toEqual(["math"]);
   const tags = problem.getTags(); tags.push("graphs"); expect(problem.tags).toEqual(["dp"]);
 });
 

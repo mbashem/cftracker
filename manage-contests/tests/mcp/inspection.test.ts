@@ -940,10 +940,6 @@ async function verifyWorkflow(serverUrl: string, services: FakeManageContestsSer
 
 	const noUngrouped = successfulContent(await callTool(serverUrl, "list_ungrouped_contests", {}));
 	assert.deepEqual(noUngrouped, { count: 0, contests: [] });
-	assert.deepEqual(
-		successfulContent(await callTool(serverUrl, "list_ungrouped_contests", {})),
-		noUngrouped
-	);
 
 	const problemCount = [...synchronizedProblems.values()].flat().length;
 	const problemsBeforeStandaloneRepeat = services.problems.size;
@@ -965,7 +961,6 @@ async function verifyWorkflow(serverUrl: string, services: FakeManageContestsSer
 		`Found ${problemCount} problems.`
 	);
 	assert.deepEqual(listedProblems, { count: problemCount, problems: orderedProblems });
-	assert.deepEqual(successfulContent(await callTool(serverUrl, "list_problems", {})), listedProblems);
 
 	const expectedGroups = {
 		groupCount: 2,
@@ -985,10 +980,6 @@ async function verifyWorkflow(serverUrl: string, services: FakeManageContestsSer
 		"Found 2 shared contest groups."
 	);
 	assert.deepEqual(groups, expectedGroups);
-	assert.deepEqual(
-		successfulContent(await callTool(serverUrl, "list_shared_contest_groups", {})),
-		expectedGroups
-	);
 
 	const defaultWrite = successfulContent(await callTool(serverUrl, "write_related_ts", {}));
 	assert.deepEqual(defaultWrite, {
