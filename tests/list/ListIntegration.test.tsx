@@ -58,6 +58,7 @@ test("real list queries, rename invalidation and deletion keep visible selection
   fireEvent.click(screen.getByRole("button", { name: "Edit list" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete list" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Renamed" })).toBeNull());
   await waitFor(() => expect(screen.queryByRole("button", { name: "Add Problem" })).toBeNull());
   await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/lists"));
   expect(backend.requests.some(request => request.method === "PUT")).toBe(true);
