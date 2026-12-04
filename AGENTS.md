@@ -10,6 +10,11 @@ or verify the server. This includes read-only SSH commands, SCP/transfers,
 database backup or restore, deployments, service/configuration changes, and remote
 health checks. Streaming a backup to the user's computer is also user-executed.
 
+For routine updates to an existing VPS, use the `deploy-backend` skill and start
+with the operator-run `backend/deploy/vps/update.sh` workflow. Offer manual steps
+when the user requests them or a prerequisite prevents using the updater. Explain
+the blocker before switching to manual steps.
+
 Give one manageable stage at a time, explain risks and expected results, and wait
 for the user's output before dependent steps. Local repository inspection and
 authoring scripts/documentation remain allowed. Network permission alone does

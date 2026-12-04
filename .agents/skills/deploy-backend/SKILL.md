@@ -1,6 +1,6 @@
 ---
 name: deploy-backend
-description: Guide the user through manually updating the CFTracker Go backend on an existing VPS with the release-bundle scripts. Use for backend deployment requests; provide instructions and interpret results without executing deployment commands. Excludes first-time VPS setup and frontend deployment.
+description: Guide existing CFTracker backend VPS updates with the operator-run one-command updater as the default. The user runs the commands and shares results. Excludes first-time VPS setup and frontend deployment.
 ---
 
 # Guide Backend Deployment
@@ -39,20 +39,23 @@ Suggest proportionate checks for the user to run, following applicable testing
 skills, and interpret their results. Do not run them yourself or claim they passed
 without output. Distinguish local checks from live database/service integration.
 
-## 2. Build locally
+## 2. Offer the one-command update first
 
-When the user chooses a one-command update, use the operator-run option below
-instead of the manual build/upload/backup/deploy stages. Otherwise follow these
-manual stages one at a time.
+For a routine update, offer the operator-run updater without waiting for the user
+to ask for automation. Use the manual stages only when the user requests them or
+a concrete updater prerequisite is unavailable. Explain that blocker before
+switching to manual steps. Database-incompatible changes require a separate
+maintenance plan.
 
-### Operator-run one-command option
+### Operator-run update
 
 Guide the user to run `bash backend/deploy/vps/update.sh SSH_TARGET API_HOSTNAME
 RELEASE` from their local repository root. Read the runbook's one-command section
-and the script first. Explain the source, build downloads, local backup
-destination, requirement for noninteractive sudo, API interruption, and lack of
-automatic rollback before giving the command. Use a fresh release tag and wait
-for the user's output.
+and the script first. Explain the working-tree build, possible downloads, local
+backup destination, API interruption, and lack of automatic rollback. Explain
+that the updater preflight checks key-based SSH access and noninteractive sudo
+in a fresh session before building. Use a fresh release tag and wait for the
+user's output.
 
 The script coordinates building, transfer, local backup validation, deployment,
 and verification. This does not authorize the agent to execute the script,
