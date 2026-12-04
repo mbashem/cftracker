@@ -356,7 +356,7 @@ test("practice cells save help, whole minutes, and the local solve time independ
   expect(help.classList.contains("bg-success")).toBe(true);
   fireEvent.change(help, { target: { value: "hint" } });
   await waitFor(() => expect(help.value).toBe("hint"));
-  expect(help.classList.contains("bg-success-tint-2")).toBe(true);
+  expect(Array.from(help.classList)).toEqual(expect.arrayContaining(["bg-success-tint", "bg-lighten-2"]));
 
   const time = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Active time for 100A" });
   fireEvent.change(time, { target: { value: "2.5" } });
