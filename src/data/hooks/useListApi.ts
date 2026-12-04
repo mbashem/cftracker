@@ -38,7 +38,7 @@ function useListApi() {
 		}
 	}
 
-	/** Insert a batch before one existing problem; omit the anchor to prepend. */
+	/** Append a batch or insert it before one existing problem. */
 	function addProblemsToList(listId: number, problemIds: string[], beforeProblemId?: string) {
 		return addListItems(listId, problemIds.map(problemId => ({ problemId })), beforeProblemId);
 	}

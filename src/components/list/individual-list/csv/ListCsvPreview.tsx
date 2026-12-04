@@ -73,7 +73,7 @@ export default function ListCsvPreview({ file, items, theme, renderImportAction 
                 <>
                     {readyCount > 0 ? (
                         <p className="mb-0" role="status">
-                            {readyCount} ready to add at the top of this list. {preview.skippedCount} will be skipped.
+                            {readyCount} ready to add at the bottom of this list. {preview.skippedCount} will be skipped.
                         </p>
                     ) : rowCount === 0 ? (
                         <p className="mb-0" role="status">This CSV has no practice records.</p>

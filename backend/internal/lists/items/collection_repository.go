@@ -255,13 +255,13 @@ func (repository *Repository) BulkAdd(ctx context.Context, userID, listID int64,
 	})
 }
 
-// insertionBounds reads an anchor and its predecessor; nil uses zero and the first stored rank.
+// insertionBounds reads an anchor and its predecessor. Without an anchor it reads the tail.
 func insertionBounds(ctx context.Context, tx *sql.Tx, listID int64, before *string) (int64, *int64, error) {
 	var query string
 	var arguments []any
 	if before == nil {
-		query = `SELECT 0::bigint,(SELECT position FROM list_items
-			WHERE list_id=$1 ORDER BY position LIMIT 1)`
+		query = `SELECT COALESCE((SELECT position FROM list_items
+			WHERE list_id=$1 ORDER BY position DESC LIMIT 1),0),NULL::bigint`
 		arguments = []any{listID}
 	} else {
 		query = `SELECT COALESCE((SELECT position FROM list_items
