@@ -1,6 +1,10 @@
 :root {
   --theme-dark-background: #22272e;
   --theme-dark-surface: #2d333b;
+  --theme-light-surface: #ffffff;
+  --theme-light-text: #212529;
+  --theme-success-dark: #2d6148;
+  --theme-success-light: #d4edc9;
 }
 
 :root,
@@ -16,9 +20,11 @@
   --theme-muted: #5f6b76;
   --theme-shadow: rgba(27, 31, 36, 0.05);
   --theme-shadow-hover: rgba(27, 31, 36, 0.08);
-  --theme-surface: #ffffff;
+  --theme-success-background: var(--theme-success-light);
+  --theme-success-tint-target: var(--theme-light-surface);
+  --theme-surface: var(--theme-light-surface);
   --theme-surface-hover: #f7faff;
-  --theme-text: #212529;
+  --theme-text: var(--theme-light-text);
 }
 
 .App[data-theme="dark"],
@@ -35,6 +41,8 @@
   --theme-muted: #adbac7;
   --theme-shadow: rgba(27, 31, 36, 0.05);
   --theme-shadow-hover: rgba(27, 31, 36, 0.08);
+  --theme-success-background: var(--theme-success-dark);
+  --theme-success-tint-target: var(--theme-success-light);
   --theme-surface: var(--theme-dark-surface);
   --theme-surface-hover: #343b44;
   --theme-button-surface: #3c4652;
@@ -159,7 +167,29 @@ body {
 }
 
 .bg-success-light {
-  background-color: #d4edc9 !important;
+  background-color: var(--theme-success-light) !important;
+}
+
+.bg-success-tint-1 {
+  --success-strength: 55%;
+}
+
+.bg-success-tint-2 {
+  --success-strength: 40%;
+}
+
+.bg-success-tint-3 {
+  --success-strength: 25%;
+}
+
+.bg-success-tint-4 {
+  --success-strength: 10%;
+}
+
+:is(.bg-success-tint-1, .bg-success-tint-2, .bg-success-tint-3, .bg-success-tint-4) {
+  background-color: color-mix(in srgb, var(--theme-success-background) var(--success-strength), var(--theme-success-tint-target)) !important;
+  color: var(--theme-light-text) !important;
+  color-scheme: light;
 }
 
 .bg-danger-light {
@@ -291,7 +321,7 @@ footer {
 }
 
 .bg-success {
-  background-color: #2d6148 !important;
+  background-color: var(--theme-success-dark) !important;
 }
 
 .bg-danger {
