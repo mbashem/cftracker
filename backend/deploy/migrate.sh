@@ -6,6 +6,6 @@ set -eu
 /app/migration-check -path /app/migrations -database "$MIGRATION_DATABASE_URL" -sync
 # Grant only application data access; migration metadata remains administrator-only.
 psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, lists, list_items TO cftracker_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, lists, list_items, user_problem_ratings TO cftracker_app;
 GRANT USAGE, SELECT ON SEQUENCE users_id_seq, lists_id_seq TO cftracker_app;
 SQL
