@@ -41,7 +41,7 @@ export default function ListToolbar({ theme, list, busy, filters, onFilterChange
             <label>
                 Filter by help
                 <Select value={filters.help} onValueChange={help => onFilterChange({ help })}
-                    options={[["", "All help levels"], ["unset", "Unrecorded"], ...HELP_OPTIONS]} />
+                    options={[["", "All help levels"], ["unset", "N/A"], ...HELP_OPTIONS]} />
             </label>
             <Button theme={theme} onClick={onAddProblem}>
                 <FontAwesomeIcon icon={faPlus} /> Add Problem

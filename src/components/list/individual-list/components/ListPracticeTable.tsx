@@ -40,10 +40,10 @@ const getProblemKey = ({ item }: PracticeRow) => item.problemId;
 
 const HELP_BACKGROUND = {
     "": undefined,
-    test_case: "bg-success-tint-1",
-    hint: "bg-success-tint-2",
-    editorial: "bg-success-tint-3",
-    solution: "bg-success-tint-4",
+    test_case: "bg-success-tint bg-lighten-1",
+    hint: "bg-success-tint bg-lighten-2",
+    editorial: "bg-success-tint bg-lighten-3",
+    solution: "bg-success-tint bg-lighten-4",
 };
 
 function ListPracticeTable({
@@ -114,7 +114,7 @@ function ListPracticeTable({
                     value={helpUsed ?? ""}
                     disabled={busy}
                     onValueChange={value => void onSave(problemId, "helpUsed", value).catch(onError)}
-                    options={[["", "Unrecorded"], ...HELP_OPTIONS]}
+                    options={[["", "N/A"], ...HELP_OPTIONS]}
                 />
             ),
         },
@@ -159,7 +159,7 @@ function ListPracticeTable({
                     value={difficulty ?? ""}
                     disabled={busy}
                     onValueChange={value => void onSave(problemId, "difficulty", value).catch(onError)}
-                    options={[["", "Unrecorded"], ...DIFFICULTY_OPTIONS]}
+                    options={[["", "N/A"], ...DIFFICULTY_OPTIONS]}
                 />
             ),
         },

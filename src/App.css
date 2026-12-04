@@ -22,6 +22,8 @@
   --theme-shadow-hover: rgba(27, 31, 36, 0.08);
   --theme-success-background: var(--theme-success-light);
   --theme-success-tint-target: var(--theme-light-surface);
+  --theme-success-strong-tint-text: var(--theme-light-text);
+  --theme-success-strong-tint-scheme: light;
   --theme-surface: var(--theme-light-surface);
   --theme-surface-hover: #f7faff;
   --theme-text: var(--theme-light-text);
@@ -43,6 +45,8 @@
   --theme-shadow-hover: rgba(27, 31, 36, 0.08);
   --theme-success-background: var(--theme-success-dark);
   --theme-success-tint-target: var(--theme-success-light);
+  --theme-success-strong-tint-text: var(--theme-light-surface);
+  --theme-success-strong-tint-scheme: dark;
   --theme-surface: var(--theme-dark-surface);
   --theme-surface-hover: #343b44;
   --theme-button-surface: #3c4652;
@@ -170,26 +174,37 @@ body {
   background-color: var(--theme-success-light) !important;
 }
 
-.bg-success-tint-1 {
-  --success-strength: 55%;
+.bg-lighten-1 {
+  --background-strength: 80%;
 }
 
-.bg-success-tint-2 {
-  --success-strength: 40%;
+.bg-lighten-2 {
+  --background-strength: 60%;
 }
 
-.bg-success-tint-3 {
-  --success-strength: 25%;
+.bg-lighten-3 {
+  --background-strength: 40%;
 }
 
-.bg-success-tint-4 {
-  --success-strength: 10%;
+.bg-lighten-4 {
+  --background-strength: 20%;
 }
 
-:is(.bg-success-tint-1, .bg-success-tint-2, .bg-success-tint-3, .bg-success-tint-4) {
-  background-color: color-mix(in srgb, var(--theme-success-background) var(--success-strength), var(--theme-success-tint-target)) !important;
+/* Pair a lightening level with a palette that supplies --background-base. */
+:is(.bg-lighten-1, .bg-lighten-2, .bg-lighten-3, .bg-lighten-4) {
+  background-color: color-mix(in srgb, var(--background-base) var(--background-strength), var(--background-lighten-target, var(--theme-light-surface))) !important;
+}
+
+.bg-success-tint {
+  --background-base: var(--theme-success-background);
+  --background-lighten-target: var(--theme-success-tint-target);
   color: var(--theme-light-text) !important;
   color-scheme: light;
+}
+
+.bg-success-tint.bg-lighten-1 {
+  color: var(--theme-success-strong-tint-text) !important;
+  color-scheme: var(--theme-success-strong-tint-scheme);
 }
 
 .bg-danger-light {
