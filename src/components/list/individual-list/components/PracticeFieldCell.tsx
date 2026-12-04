@@ -65,7 +65,7 @@ export default function PracticeFieldCell({ field, problemId, value, busy, save 
         <Form onSubmit={submit} onKeyDown={event => {
             if (event.key === "Escape" && !busy) cancel();
         }}>
-            {field === "notes" && <Textarea {...control} rows={2} className="practice-notes-input" placeholder="Add notes" />}
+            {field === "notes" && <Textarea {...control} rows={3} className="practice-notes-input" placeholder="Add notes" />}
             {field === "solvedOn" && (
                 <DateTimeInput
                     {...control}

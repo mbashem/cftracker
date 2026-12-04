@@ -28,7 +28,7 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
   if (list === undefined) return details.error === undefined ? null : <p role="alert">Failed to load this list.</p>;
 
   return (
-    <>
+    <div className="pb-5">
       {details.error !== undefined && <p role="alert">Could not refresh the list. Reload to see the latest records.</p>}
       <ListToolbar
         theme={theme}
@@ -67,6 +67,6 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
         onError={details.reportError}
       />
       {visible.length === 0 && <p className="mt-2">{list.items.length === 0 ? "This list is empty." : "No problems match these filters."}</p>}
-    </>
+    </div>
   );
 }

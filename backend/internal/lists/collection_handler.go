@@ -66,7 +66,7 @@ func decodeListJSON(context *gin.Context, value any) bool {
 	return true
 }
 
-// BulkAddHandler inserts a validated batch before an existing anchor, or prepends when absent.
+// BulkAddHandler appends a validated batch or inserts it before an existing anchor.
 func (api *API) BulkAddHandler(context *gin.Context) {
 	listID, valid := parseListId(context)
 	if !valid {

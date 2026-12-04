@@ -23,7 +23,7 @@ All details are independent of status: notes and help can be recorded before sol
 
 ## Add items
 
-`POST /api/v1/lists/:listId/items` is the sole add API, for both one problem and a batch. It requires authentication. The frontend wraps a single addition in an array; it never supplies positions. An optional top-level `before_problem_id` inserts all new items before one existing problem in request order; omitted or null means prepend. See [list operations](LIST_OPERATIONS.md) for rank allocation and anchor errors.
+`POST /api/v1/lists/:listId/items` is the sole add API, for both one problem and a batch. It requires authentication. The frontend wraps a single addition in an array; it never supplies positions. An optional top-level `before_problem_id` inserts all new items before one existing problem in request order. Omitted or null appends the batch to the end of the list. See [list operations](LIST_OPERATIONS.md) for rank allocation and anchor errors.
 
 ```json
 {"items":[{"problem_id":"1900A","status":"solved","help_used":"hint","solved_on":"2026-11-09T14:30:00Z","time_spent":2100,"notes":"Check the invariant first.","difficulty":"hard"}]}

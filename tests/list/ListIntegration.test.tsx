@@ -454,8 +454,8 @@ test("CSV import keeps the mapped preview after quota rejection and exports the 
     if (request.method === "POST") {
       bodies.push(await request.json());
       if (quotaReached) return Response.json({ error: "maximum of 1000 items per list reached" }, { status: 409 });
-      const added = { ...backendItem, problem_id: "101A", position: 1, time_spent: 90 };
-      items = [added, backendItem];
+      const added = { ...backendItem, problem_id: "101A", position: 3, time_spent: 90 };
+      items = [backendItem, added];
       return Response.json({ added: [added], order: [added], rebalanced: false });
     }
     return Response.json({ list: backendList, items });
@@ -514,8 +514,8 @@ test("CSV import keeps the mapped preview after quota rejection and exports the 
   expect(fileName).toBe("Practice.csv");
   const exported = await createObjectURL.mock.calls[0][0].text();
   expect(exported.split("\r\n").slice(1, 3)).toEqual([
-    '"101A","","","","90","","",""',
     '"100A","","","","","","",""',
+    '"101A","","","","90","","",""',
   ]);
   await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:practice"));
 });
@@ -530,9 +530,9 @@ test("CSV preview mounts one page while validating and importing the whole file"
       const body = await request.json();
       writes.push(body);
       const added = body.items.map((item: { problem_id: string; status: string }, index: number) => ({
-        ...backendItem, ...item, position: index,
+        ...backendItem, ...item, position: items.length + index + backendItem.position,
       }));
-      items = [...added, ...items];
+      items = [...items, ...added];
       return Response.json({ added, order: added, rebalanced: false });
     }
     return Response.json({ list: backendList, items });
@@ -549,7 +549,7 @@ test("CSV preview mounts one page while validating and importing the whole file"
   const pagination = within(dialog.getByRole("navigation", { name: "CSV preview pages" }));
   expect(preview.getAllByRole("row")).toHaveLength(26);
   expect(preview.queryByRole("cell", { name: "102A" })).toBeNull();
-  expect(dialog.getByText("2 ready to add at the top of this list. 26 will be skipped.")).toBeDefined();
+  expect(dialog.getByText("2 ready to add at the bottom of this list. 26 will be skipped.")).toBeDefined();
 
   fireEvent.click(pagination.getByRole("button", { name: "Next page" }));
   expect(pagination.getByText("Page 2 of 2")).toBeDefined();
@@ -601,9 +601,9 @@ test("the downloaded CSV imports into another list with its practice fields and 
       const body = await request.json();
       requests.push(body);
       const added = body.items.map((item: typeof backendItem, index: number) => ({
-        ...backendItem, ...item, list_id: 6, position: index + 1,
+        ...backendItem, ...item, list_id: 6, position: 11 + index,
       }));
-      destinationItems = [...added, ...destinationItems];
+      destinationItems = [...destinationItems, ...added];
       return Response.json({ added, order: added, rebalanced: false });
     }
     if (path === "/api/v1/lists/6") return Response.json({ list: secondList, items: destinationItems });
@@ -641,5 +641,5 @@ test("the downloaded CSV imports into another list with its practice fields and 
       { problem_id: "100B" },
     ],
   }]);
-  await waitFor(() => expect(screen.getAllByRole("rowheader").map(row => row.textContent)).toEqual(["100A", "100B", "101A"]));
+  await waitFor(() => expect(screen.getAllByRole("rowheader").map(row => row.textContent)).toEqual(["101A", "100A", "100B"]));
 });
