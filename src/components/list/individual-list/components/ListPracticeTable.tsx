@@ -38,6 +38,14 @@ interface PracticeRow {
 
 const getProblemKey = ({ item }: PracticeRow) => item.problemId;
 
+const HELP_BACKGROUND = {
+    "": undefined,
+    test_case: "bg-success-tint-1",
+    hint: "bg-success-tint-2",
+    editorial: "bg-success-tint-3",
+    solution: "bg-success-tint-4",
+};
+
 function ListPracticeTable({
     items, selection, problemsById, theme, bulkBusy, savingProblemIds, selectionControl, effectiveStatus,
     onSelectVisible, onSelectItem, onSave, onSaveRating, onError,
@@ -101,6 +109,7 @@ function ListPracticeTable({
             renderCell: ({ item: { problemId, helpUsed }, busy }) => (
                 <Select
                     compact
+                    className={helpUsed === "none" ? theme.bgSuccess : HELP_BACKGROUND[helpUsed ?? ""]}
                     aria-label={`Help used for ${problemId}`}
                     value={helpUsed ?? ""}
                     disabled={busy}
