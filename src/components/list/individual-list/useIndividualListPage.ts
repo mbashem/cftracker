@@ -8,6 +8,7 @@ import useSubmissionsStore from "../../../data/hooks/useSubmissionsStore";
 import { selectProblemSubmissionStatuses } from "../../../data/hooks/problemSubmissionStatuses";
 import useAppNavigation from "../../../hooks/useAppNavigation";
 import type { List, ListItem, ListItemInput, PracticeDifficulty, PracticeFields, PracticeHelp, PracticeStatus } from "../../../types/list";
+import type { TableRowMove } from "../../common/display/Table";
 import { myRatingError, parseActiveMinutes, parseLocalSolvedOn, parseMyRating, practiceError } from "./practiceFields";
 
 function initialDetails() {
@@ -33,7 +34,7 @@ const practiceFieldPatch = {
 export default function useIndividualListPage(listId: number, lists: readonly List[]) {
     const { showErrorToast } = useToast();
     const { navigateTo } = useAppNavigation();
-    const { useGetListQuery, updateListItem, removeProblemsFromList, getListWithItems, addListItems } = useListApi();
+    const { useGetListQuery, updateListItem, removeProblemsFromList, getListWithItems, addListItems, moveListItems } = useListApi();
     const { data: list, isLoading, isFetching = false, error } = useGetListQuery(listId);
     const { problemsById, setProblemRating } = useProblemsStore();
     const { submissions, hasCompleteHistory } = useSubmissionsStore();
@@ -64,6 +65,8 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     const copyDestination = copyLists.find(candidate => String(candidate.id) === copyTo)?.id;
     const { bulkBusy, savingProblemIds } = details;
     const busy = bulkBusy || savingProblemIds.size > 0 || isFetching;
+    const filtered = Boolean(filters.search.trim() || filters.status || filters.help);
+    const reorderDisabledReason = filtered ? "Clear filters to reorder this list." : undefined;
 
     function changeFilters(change: Partial<typeof filters>) {
         setDetails(current => ({ ...current, filters: { ...current.filters, ...change }, selection: new Set() }));
@@ -72,7 +75,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     const selectVisible = useCallback(() => {
         setDetails(current => ({
             ...current,
-            selection: visible.every(item => current.selection.has(item.problemId))
+            selection: visible.some(item => current.selection.has(item.problemId))
                 ? new Set() : new Set(visible.map(item => item.problemId)),
         }));
     }, [visible]);
@@ -161,6 +164,13 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         showErrorToast(reason instanceof Error ? reason.message : "Could not update this list.");
     }, [showErrorToast]);
 
+    async function confirmReorder(move: TableRowMove<string>) {
+        const { absentProblemIds } = await writeBulk(id => moveListItems(id, move.keys, move.beforeKey));
+        if (absentProblemIds.length > 0) {
+            reportError(new Error("Some problems were already removed. The remaining order has been saved."));
+        }
+    }
+
     function importItems(items: ListItemInput[]) {
         return writeBulk(id => addListItems(id, items));
     }
@@ -177,6 +187,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         visible, selection, selectedCount: selected.length, copyLists, selectVisible, selectItem, copyDestination,
         changeCopyDestination: (destination: string) => setDetails(current => ({ ...current, copyTo: destination })),
         copySelected, removeSelected, savePracticeField, saveMyRating, reportError, addProblem, importItems,
+        reorderDisabledReason, confirmReorder,
         announcement: details.announcement,
     };
 }

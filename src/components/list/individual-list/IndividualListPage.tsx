@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type Theme from "../../../util/Theme";
 import useToast from "../../../hooks/useToast";
 import Loading from "../../common/display/Loading";
@@ -19,6 +19,7 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
   const { list, visible, problemsById, busy, announcement } = details;
   const { showSuccessToast } = useToast();
   const selectionControl = useRef<HTMLInputElement>(null);
+  const [reorderPreviewing, setReorderPreviewing] = useState(false);
 
   useEffect(() => {
     if (announcement) showSuccessToast(announcement, 500);
@@ -33,7 +34,7 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
       <ListToolbar
         theme={theme}
         list={list}
-        busy={busy}
+        busy={busy || reorderPreviewing}
         filters={details.filters}
         onFilterChange={details.changeFilters}
         onAddProblem={details.addProblem}
@@ -43,7 +44,7 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
         count={details.selectedCount}
         copyLists={details.copyLists}
         theme={theme}
-        busy={busy}
+        busy={busy || reorderPreviewing}
         copyDestination={details.copyDestination}
         onCopyDestinationChange={details.changeCopyDestination}
         onCopy={details.copySelected}
@@ -65,6 +66,16 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
         onSave={details.savePracticeField}
         onSaveRating={details.saveMyRating}
         onError={details.reportError}
+        reorderPreviewing={reorderPreviewing}
+        reorder={{
+          selection: details.selection,
+          disabledReason: details.reorderDisabledReason,
+          busy,
+          rowLabels: { singular: "problem", plural: "problems" },
+          onPreviewChange: setReorderPreviewing,
+          onConfirm: details.confirmReorder,
+          onError: details.reportError,
+        }}
       />
       {visible.length === 0 && <p className="mt-2">{list.items.length === 0 ? "This list is empty." : "No problems match these filters."}</p>}
     </div>
