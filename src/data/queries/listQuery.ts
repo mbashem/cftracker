@@ -32,6 +32,12 @@ function readOrder({ order, rebalanced }: OrderResponse) {
 	};
 }
 
+function compareListItems(first: ListItem, second: ListItem) {
+	return first.position - second.position
+		|| first.createdAt.localeCompare(second.createdAt)
+		|| first.problemId.localeCompare(second.problemId);
+}
+
 export const listApi = createApi({
 	reducerPath: 'listApi',
 	baseQuery: (args, api, extraOptions) => {
@@ -70,16 +76,7 @@ export const listApi = createApi({
 			}),
 			transformResponse: (response: any) => {
 				const items = response.items.map((item: any) => jsonToListItem(item));
-				items.sort((first: ListItem, second: ListItem) => {
-					if (first.position !== second.position) {
-						return first.position < second.position ? -1 : 1;
-					}
-
-					const createdAtComparison = first.createdAt.localeCompare(second.createdAt);
-					if (createdAtComparison !== 0) return createdAtComparison;
-
-					return first.problemId.localeCompare(second.problemId);
-				});
+				items.sort(compareListItems);
 				return {
 					...jsonToList(response.list),
 					items,
@@ -148,6 +145,23 @@ export const listApi = createApi({
 				...readOrder(response),
 				absentProblemIds: response.absent_problem_ids ?? [],
 			}),
+			async onQueryStarted({ listId }, { dispatch, queryFulfilled }) {
+				try {
+					const { data: { order, absentProblemIds } } = await queryFulfilled;
+					const positions = new Map(order.map(item => [item.problemId, item.position]));
+					const absent = new Set(absentProblemIds);
+					dispatch(listApi.util.updateQueryData("getList", listId, list => {
+						list.items = list.items.filter(item => !absent.has(item.problemId));
+						for (const item of list.items) {
+							const position = positions.get(item.problemId);
+							if (position !== undefined) item.position = position;
+						}
+						list.items.sort(compareListItems);
+					}, false));
+				} catch {
+					// Failed moves leave the order unchanged until the list is refetched.
+				}
+			},
 			invalidatesTags: (_result, _error, arg) => IndividualPostTag(arg.listId),
 		}),
 		deleteFromList: builder.mutation<ListRemoveResult, { listId: number; problemIds: string[] }>({
