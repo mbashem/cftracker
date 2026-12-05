@@ -1,0 +1,21 @@
+.textarea-auto-grow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.textarea-auto-grow > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.textarea-auto-grow > textarea {
+    align-self: stretch;
+    overflow: hidden;
+    resize: none;
+}
+
+.textarea-auto-grow > [aria-hidden="true"] {
+    visibility: hidden;
+}
