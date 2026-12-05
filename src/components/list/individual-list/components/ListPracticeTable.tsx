@@ -3,9 +3,10 @@ import { shallowEqual } from "react-redux";
 import type Problem from "../../../../types/CF/Problem";
 import { PRACTICE_STATUS_LABELS, type ListItem, type PracticeFields, type PracticeStatus } from "../../../../types/list";
 import type Theme from "../../../../util/Theme";
-import { getProblemUrl } from "../../../../util/util";
+import { getProblemUrl, isNumber } from "../../../../util/util";
 import ExternalLink from "../../../common/navigation/ExternalLink";
-import Table, { type TableColumn } from "../../../common/display/Table";
+import Table, { type TableColumn, type TableReorderOptions } from "../../../common/display/Table";
+import TableReorderHandle from "../../../common/display/table/TableReorderHandle";
 import Checkbox from "../../../common/forms/Input/Checkbox";
 import Select from "../../../common/forms/Input/Select";
 import PracticeFieldCell from "./PracticeFieldCell";
@@ -26,6 +27,8 @@ interface Props {
     onSave: (problemId: string, field: keyof PracticeFields, value: string) => Promise<void>;
     onSaveRating: (problemId: string, value: string) => Promise<void>;
     onError: (error: unknown) => void;
+    reorderPreviewing: boolean;
+    reorder: TableReorderOptions<string>;
 }
 
 interface PracticeRow {
@@ -33,6 +36,7 @@ interface PracticeRow {
     problem?: Problem;
     status?: PracticeStatus;
     selected: boolean;
+    selectionLocked: boolean;
     busy: boolean;
 }
 
@@ -48,19 +52,24 @@ const HELP_BACKGROUND = {
 
 function ListPracticeTable({
     items, selection, problemsById, theme, bulkBusy, savingProblemIds, selectionControl, effectiveStatus,
-    onSelectVisible, onSelectItem, onSave, onSaveRating, onError,
+    onSelectVisible, onSelectItem, onSave, onSaveRating, onError, reorderPreviewing, reorder,
 }: Props) {
     const columns = useMemo<TableColumn<PracticeRow>[]>(() => [
         {
             id: "selection",
             columnClassName: "practice-column-selection",
             header: null,
-            renderCell: ({ item: { problemId }, selected }) => (
-                <Checkbox
-                    aria-label={`Select ${problemId}`}
-                    checked={selected}
-                    onCheckedChange={checked => onSelectItem(problemId, checked)}
-                />
+            renderCell: ({ item: { problemId }, selected, selectionLocked }) => (
+                <div className="d-flex flex-column align-items-center gap-1">
+                    <TableReorderHandle rowKey={problemId} />
+                    <Checkbox
+                        className="m-0"
+                        aria-label={`Select ${problemId}`}
+                        checked={selected}
+                        disabled={selectionLocked}
+                        onCheckedChange={checked => onSelectItem(problemId, checked)}
+                    />
+                </div>
             ),
         },
         {
@@ -168,15 +177,25 @@ function ListPracticeTable({
             header: "My rating",
             headerTitle: "Your rating for this problem, shared across lists",
             columnClassName: "practice-column-rating",
-            renderCell: ({ item: { problemId, myRating }, busy }) => (
-                <PracticeFieldCell
-                    field="myRating"
-                    problemId={problemId}
-                    value={myRating?.toString()}
-                    busy={busy}
-                    save={value => onSaveRating(problemId, value)}
-                />
-            ),
+            renderCell: ({ item: { problemId, myRating }, problem, status, busy }) => {
+                const cfRating = problem?.rating;
+                return (
+                    <>
+                        {status === "solved" && isNumber(cfRating) && (
+                            <small className="theme-text-muted d-block mb-1">
+                                CF <span className={theme.color(cfRating)}>{cfRating}</span>
+                            </small>
+                        )}
+                        <PracticeFieldCell
+                            field="myRating"
+                            problemId={problemId}
+                            value={myRating?.toString()}
+                            busy={busy}
+                            save={value => onSaveRating(problemId, value)}
+                        />
+                    </>
+                );
+            },
         },
         {
             id: "notes",
@@ -193,17 +212,25 @@ function ListPracticeTable({
         problem: problemsById.get(item.problemId),
         status: effectiveStatus(item),
         selected: selection.has(item.problemId),
-        busy: bulkBusy || savingProblemIds.has(item.problemId),
+        selectionLocked: reorderPreviewing,
+        busy: bulkBusy || reorderPreviewing || savingProblemIds.has(item.problemId),
     }));
+    const anySelected = rows.some(row => row.selected);
+    const allSelected = anySelected && rows.every(row => row.selected);
+    const selectionLabel = anySelected ? "Deselect visible problems" : "Select visible problems";
     const selectionHeader = (
-        <Checkbox
-            ref={selectionControl}
-            className="m-0"
-            aria-label="Select visible problems"
-            disabled={rows.length === 0}
-            checked={rows.length > 0 && rows.every(row => row.selected)}
-            onCheckedChange={onSelectVisible}
-        />
+        <div className="d-flex justify-content-center">
+            <Checkbox
+                ref={selectionControl}
+                className="m-0"
+                aria-label={selectionLabel}
+                title={selectionLabel}
+                disabled={rows.length === 0 || reorderPreviewing}
+                checked={allSelected}
+                indeterminate={anySelected && !allSelected}
+                onCheckedChange={onSelectVisible}
+            />
+        </div>
     );
 
     return (
@@ -215,6 +242,7 @@ function ListPracticeTable({
             getRowKey={getProblemKey}
             headerOverrides={{ selection: selectionHeader }}
             isRowEqual={shallowEqual}
+            reorder={reorder}
         />
     );
 }
