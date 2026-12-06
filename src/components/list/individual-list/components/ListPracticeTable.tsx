@@ -40,6 +40,7 @@ interface PracticeRow {
     busy: boolean;
 }
 
+/** Identifies a row by problem ID across edits and reorders. */
 const getProblemKey = ({ item }: PracticeRow) => item.problemId;
 
 const HELP_BACKGROUND = {
@@ -50,6 +51,7 @@ const HELP_BACKGROUND = {
     solution: "bg-success-tint bg-lighten-4",
 };
 
+/** Renders practice records with inline editing, selection, and shared reorder controls. */
 function ListPracticeTable({
     items, selection, problemsById, theme, bulkBusy, savingProblemIds, selectionControl, effectiveStatus,
     onSelectVisible, onSelectItem, onSave, onSaveRating, onError, reorderPreviewing, reorder,

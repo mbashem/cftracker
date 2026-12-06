@@ -6,10 +6,12 @@ export interface TableRowMove<RowKey extends Key> {
     beforeKey?: RowKey;
 }
 
+/** Compares the sequence of row keys independently of cell values. */
 export function sameTableOrder<Row>(first: readonly Row[], second: readonly Row[], getKey: (row: Row) => Key) {
     return first === second || (first.length === second.length && first.every((row, index) => getKey(row) === getKey(second[index])));
 }
 
+/** Moves the group before its anchor or to the end, preserving its relative order. */
 export function previewTableRowMove<Row, RowKey extends Key>(
     rows: readonly Row[], getKey: (row: Row) => RowKey, { keys, beforeKey }: TableRowMove<RowKey>,
 ) {
