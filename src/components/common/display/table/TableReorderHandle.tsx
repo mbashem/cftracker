@@ -5,6 +5,7 @@ import Button from "../../buttons/Button";
 import ConfirmCancelButtons from "../../buttons/ConfirmCancelButtons";
 import { TableReorderContext } from "./useTableReorderGesture";
 
+/** Switches between a row's drag grip and confirmation buttons, moving focus with them. */
 export default function TableReorderHandle({ rowKey, label = `Reorder ${String(rowKey)}` }: { rowKey: Key; label?: string }) {
     const controls = useContext(TableReorderContext);
     const confirming = controls?.pendingKey === rowKey;

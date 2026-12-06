@@ -43,6 +43,7 @@ interface RowProps<Row> extends Pick<Props<Row, Key>, "columns" | "isRowEqual"> 
     className?: string;
 }
 
+/** Renders a row with the configured cells and row headers. */
 function TableRow<Row>({ columns, row, className }: RowProps<Row>) {
     return (
         <tr className={className}>
@@ -55,12 +56,14 @@ function TableRow<Row>({ columns, row, className }: RowProps<Row>) {
     );
 }
 
+/** Preserves rows whose columns, data, and drop marker are unchanged. */
 const MemoizedTableRow = memo(TableRow, (previous, next) =>
     previous.columns === next.columns && previous.isRowEqual === next.isRowEqual
     && previous.className === next.className
     && (Object.is(previous.row, next.row) || next.isRowEqual?.(previous.row, next.row) === true),
 ) as typeof TableRow;
 
+/** Renders keyed rows and manages the draft when reordering is enabled. */
 function Table<Row, RowKey extends Key>({
     columns, rows, getRowKey, theme, className = "", compact, headerOverrides, isRowEqual, reorder,
 }: Props<Row, RowKey>) {
@@ -90,6 +93,7 @@ function Table<Row, RowKey extends Key>({
         keys, reorder?.selection, !reorder || disabledReason !== undefined, move => setDraft({ move, original: rows }),
     );
 
+    /** Submits the staged move once and clears the preview when the save finishes. */
     async function confirmReorder() {
         if (!reorder || !pendingMove || busy || savingRef.current) return;
         savingRef.current = true;

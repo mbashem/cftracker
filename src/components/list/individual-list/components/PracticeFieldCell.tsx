@@ -17,6 +17,7 @@ interface Props {
     save: (value: string) => Promise<void>;
 }
 
+/** Edits one practice field and keeps its draft local until save. */
 export default function PracticeFieldCell({ field, problemId, value, busy, save }: Props) {
     const errorId = useId();
     const [showDateInput, setShowDateInput] = useState(false);
@@ -27,12 +28,14 @@ export default function PracticeFieldCell({ field, problemId, value, busy, save 
     const label = `${fieldLabel} for ${problemId}`;
     const actionLabel = `${fieldLabel.toLowerCase()} for ${problemId}`;
 
+    /** Discards the draft and closes the date editor. */
     function cancel() {
         setDraft(undefined);
         setError(undefined);
         setShowDateInput(false);
     }
 
+    /** Saves a changed field and retains the draft on failure. */
     async function submit() {
         if (!changed || busy) return;
         setError(undefined);

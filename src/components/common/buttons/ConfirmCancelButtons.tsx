@@ -14,6 +14,7 @@ interface Props {
     buttonClassName?: string;
 }
 
+/** Renders accessible check and cross buttons for click or form actions. */
 export default function ConfirmCancelButtons({ label, confirm, cancel, buttonClassName }: Props) {
     const { label: confirmLabel, ...confirmProps } = confirm;
     const { label: cancelLabel, ...cancelProps } = cancel;
