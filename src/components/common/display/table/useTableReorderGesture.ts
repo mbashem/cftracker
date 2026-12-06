@@ -26,6 +26,7 @@ const SCROLL_EDGE = 48;
 const SCROLL_STEP = 14;
 const START_DISTANCE = 5;
 
+/** Finds the drop target using unshifted row midpoints so it stays stable during animation. */
 function findPointerGap({ table, remaining }: ActiveDrag<Key>, { x, y }: PointerDrag) {
     const { top, bottom } = table.getBoundingClientRect();
     const { left, right } = (table.parentElement ?? table).getBoundingClientRect();
@@ -37,13 +38,13 @@ function findPointerGap({ table, remaining }: ActiveDrag<Key>, { x, y }: Pointer
     while (first < last) {
         const middle = Math.floor((first + last) / 2);
         const row = remaining[middle];
-        // Use the unshifted midpoint so animated rows cannot change the drop target.
         if (y < top + row.top + row.height / 2) last = middle;
         else first = middle + 1;
     }
     return first;
 }
 
+/** Tracks pointer and keyboard reordering and emits a move for confirmation. */
 export default function useTableReorderGesture<RowKey extends Key>(
     keys: readonly RowKey[],
     selection: ReadonlySet<RowKey> | undefined,
@@ -71,10 +72,12 @@ export default function useTableReorderGesture<RowKey extends Key>(
         pendingMotion.current = undefined;
     }, [disabled, indicator, keys]);
 
+    /** Saves row positions for the animation after the next layout change. */
     function captureMotion() {
         if (lastTable.current) pendingMotion.current = captureReorderPositions(lastTable.current);
     }
 
+    /** Picks up the lead row or its selected group and measures the starting layout. */
     function begin(handle: HTMLButtonElement, key: Key) {
         const table = handle.closest("table");
         const leadKey = keys.find(candidate => candidate === key);
@@ -93,6 +96,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
         return drag;
     }
 
+    /** Updates the insertion marker and shifts rows toward the proposed order. */
     function markGap(drag: ActiveDrag<RowKey>, gap: number | undefined) {
         if (drag.gap === gap) return;
         drag.gap = gap;
@@ -112,6 +116,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
         });
     }
 
+    /** Clears drag visuals and scrolling and optionally captures positions for the next animation. */
     function stop(animate = true) {
         const drag = active.current;
         if (drag) {
@@ -125,6 +130,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
         return drag;
     }
 
+    /** Previews a valid drop that changes the row order. */
     function drop() {
         const drag = stop();
         if (!drag || drag.gap === undefined || disabled || !sameTableOrder(drag.keys, keys, key => key)) return;
@@ -136,6 +142,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
         if (previewTableRowMove(keys, key => key, move) !== keys) onPreview?.(move);
     }
 
+    /** Updates the drop target and scrolls near the viewport edge. */
     function updatePointer(drag: ActiveDrag<RowKey>, pointer: PointerDrag) {
         markGap(drag, findPointerGap(drag, pointer));
         const speed = pointer.y < SCROLL_EDGE ? -SCROLL_STEP : pointer.y > window.innerHeight - SCROLL_EDGE ? SCROLL_STEP : 0;
@@ -149,6 +156,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
         });
     }
 
+    /** Captures the pointer and records where the drag began. */
     function onPointerDown(event: PointerEvent<HTMLButtonElement>, key: Key) {
         if (event.button !== 0) return;
         const drag = begin(event.currentTarget, key);
@@ -159,6 +167,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
         event.currentTarget.setPointerCapture?.(event.pointerId);
     }
 
+    /** Updates the drag once the pointer crosses the movement threshold. */
     function onPointerMove(event: PointerEvent<HTMLButtonElement>) {
         const drag = active.current;
         const pointer = drag?.pointer;
@@ -172,6 +181,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
         updatePointer(drag, pointer);
     }
 
+    /** Resolves the final drop target at the release position. */
     function onPointerUp(event: PointerEvent<HTMLButtonElement>) {
         const drag = active.current;
         const pointer = drag?.pointer;
@@ -180,10 +190,12 @@ export default function useTableReorderGesture<RowKey extends Key>(
         drop();
     }
 
+    /** Ends the drag when its pointer is canceled or capture is lost. */
     function onPointerCancel(event: PointerEvent<HTMLButtonElement>) {
         if (active.current?.pointer?.id === event.pointerId) stop();
     }
 
+    /** Handles keyboard pickup, movement, drop, and cancellation. */
     function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, key: Key) {
         const drag = active.current;
         if (event.key === "Escape" && drag?.leadKey === key) {
@@ -209,6 +221,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
         }
     }
 
+    /** Cancels a keyboard drag when its handle loses focus. */
     function onBlur(key: Key) {
         if (active.current?.leadKey === key && !active.current.pointer) stop();
     }

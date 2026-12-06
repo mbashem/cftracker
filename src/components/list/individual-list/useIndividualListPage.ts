@@ -11,6 +11,7 @@ import type { List, ListItem, ListItemInput, PracticeDifficulty, PracticeFields,
 import type { TableRowMove } from "../../common/display/Table";
 import { myRatingError, parseActiveMinutes, parseLocalSolvedOn, parseMyRating, practiceError } from "./practiceFields";
 
+/** Initializes filters, selection, and pending-write state for one list. */
 function initialDetails() {
     return {
         filters: { search: "", status: "", help: "" },
@@ -31,6 +32,7 @@ const practiceFieldPatch = {
     difficulty: (value: string) => ({ difficulty: (value || null) as PracticeDifficulty | null }),
 } satisfies Record<keyof PracticeFields, (value: string) => PracticeFields>;
 
+/** Loads one list and coordinates its filters, selection, and writes. */
 export default function useIndividualListPage(listId: number, lists: readonly List[]) {
     const { showErrorToast } = useToast();
     const { navigateTo } = useAppNavigation();
@@ -45,6 +47,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
 
     const { filters, selection, copyTo } = details;
     const items = list?.items ?? EMPTY_ARRAY;
+    /** Uses the saved practice status first, then derives it from CF submissions. */
     const effectiveStatus = useCallback((item: ListItem): PracticeStatus | undefined => {
         if (item.status != null) return item.status;
         if (solved.has(item.problemId)) return "solved";
@@ -68,10 +71,12 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     const filtered = Boolean(filters.search.trim() || filters.status || filters.help);
     const reorderDisabledReason = filtered ? "Clear filters to reorder this list." : undefined;
 
+    /** Applies filter changes and clears the current selection. */
     function changeFilters(change: Partial<typeof filters>) {
         setDetails(current => ({ ...current, filters: { ...current.filters, ...change }, selection: new Set() }));
     }
 
+    /** Clears any visible selection or selects all visible rows. */
     const selectVisible = useCallback(() => {
         setDetails(current => ({
             ...current,
@@ -80,6 +85,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         }));
     }, [visible]);
 
+    /** Adds or removes one problem from the selection. */
     const selectItem = useCallback((problemId: string, checked: boolean) => {
         setDetails(current => {
             const next = new Set(current.selection);
@@ -89,6 +95,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         });
     }, []);
 
+    /** Runs one bulk action at a time and blocks row writes until it finishes. */
     async function writeBulk<T>(action: (activeId: number) => Promise<T>): Promise<T> {
         if (isFetching || pendingBulkWrite.current || pendingProblemWrites.current.size > 0) {
             throw new Error("Wait for the current list change to finish.");
@@ -103,6 +110,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         }
     }
 
+    /** Runs a problem write when that problem and bulk actions are idle. */
     const writeProblem = useCallback(async (problemId: string, action: () => Promise<unknown>) => {
         const pending = pendingProblemWrites.current;
         if (pendingBulkWrite.current || pending.has(problemId)) {
@@ -120,6 +128,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         }
     }, []);
 
+    /** Removes the selected visible problems and clears their selection. */
     async function removeSelected() {
         const ids = new Set(selected.map(item => item.problemId));
         const { removedProblemIds, absentProblemIds } = await writeBulk(id => removeProblemsFromList(id, [...ids]));
@@ -131,6 +140,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         }));
     }
 
+    /** Copies selected practice records and reports duplicates skipped at the destination. */
     async function copySelected() {
         if (copyDestination === undefined) return;
         await writeBulk(async () => {
@@ -144,6 +154,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         });
     }
 
+    /** Validates and saves one practice field in the active list. */
     const savePracticeField = useCallback(async (problemId: string, field: keyof PracticeFields, value: string) => {
         const patch = practiceFieldPatch[field](value);
         const invalid = practiceError(patch);
@@ -152,6 +163,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         setDetails(current => ({ ...current, announcement: `Saved practice details for ${problemId}.` }));
     }, [listId, updateListItem, writeProblem]);
 
+    /** Validates and saves a personal rating shared across lists. */
     const saveMyRating = useCallback(async (problemId: string, value: string) => {
         const rating = parseMyRating(value);
         const invalid = myRatingError(rating);
@@ -160,10 +172,12 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         setDetails(current => ({ ...current, announcement: `Saved My rating for ${problemId}.` }));
     }, [setProblemRating, writeProblem]);
 
+    /** Shows an error message or a fallback in a toast. */
     const reportError = useCallback((reason: unknown) => {
         showErrorToast(reason instanceof Error ? reason.message : "Could not update this list.");
     }, [showErrorToast]);
 
+    /** Saves the confirmed group move and reports problems removed concurrently. */
     async function confirmReorder(move: TableRowMove<string>) {
         const { absentProblemIds } = await writeBulk(id => moveListItems(id, move.keys, move.beforeKey));
         if (absentProblemIds.length > 0) {
@@ -171,10 +185,12 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         }
     }
 
+    /** Appends imported practice records through the bulk add API. */
     function importItems(items: ListItemInput[]) {
         return writeBulk(id => addListItems(id, items));
     }
 
+    /** Opens Problems with the active list as the add destination. */
     function addProblem() {
         navigateTo(Path.PROBLEMS, {
             [SearchKeys.ListId]: listId,

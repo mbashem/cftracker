@@ -14,6 +14,7 @@ interface Props {
   theme: Theme;
 }
 
+/** Shows one list and pauses conflicting actions while its reorder preview is open. */
 export default function IndividualListPage({ listId, lists, theme }: Props) {
   const details = useIndividualListPage(listId, lists);
   const { list, visible, problemsById, busy, announcement } = details;

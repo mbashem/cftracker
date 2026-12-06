@@ -10,10 +10,12 @@ export enum ListApiTags {
 	Lists = "Lists",
 	ProblemRating = "ProblemRating",
 }
+/** Identifies the cache entry for one list. */
 function IndividualPostTag(listId: number) {
 	return [{ "type": ListApiTags.Lists, "id": listId }];
 }
 
+/** Identifies cached lists that carry a given problem's personal rating. */
 export function problemRatingTag(problemId: string) {
 	return { type: ListApiTags.ProblemRating, id: problemId };
 }
@@ -25,6 +27,7 @@ interface OrderResponse {
 	rebalanced: boolean;
 }
 
+/** Converts server position entries to the client order shape. */
 function readOrder({ order, rebalanced }: OrderResponse) {
 	return {
 		order: order.map(({ problem_id, position }) => ({ problemId: problem_id, position })),
@@ -32,6 +35,7 @@ function readOrder({ order, rebalanced }: OrderResponse) {
 	};
 }
 
+/** Sorts by saved position with deterministic timestamp and ID tie-breakers. */
 function compareListItems(first: ListItem, second: ListItem) {
 	return first.position - second.position
 		|| first.createdAt.localeCompare(second.createdAt)
@@ -125,6 +129,7 @@ export const listApi = createApi({
 				body: practiceToJson(patch),
 			}),
 			transformResponse: (response: { item: unknown }) => jsonToListItem(response.item),
+			/** Applies a confirmed practice edit to the cached row. */
 			async onQueryStarted({ listId, problemId }, { dispatch, queryFulfilled }) {
 				try {
 					const { data: { status, helpUsed, solvedOn, timeSpent, notes, difficulty, updatedAt } } = await queryFulfilled;
@@ -135,6 +140,7 @@ export const listApi = createApi({
 			},
 			invalidatesTags: (_result, _error, arg) => IndividualPostTag(arg.listId),
 		}),
+		/** Moves a group before the supplied anchor or to the list end. */
 		moveListItems: builder.mutation<ListMoveResult, { listId: number; problemIds: string[]; beforeProblemId?: string }>({
 			query: ({ listId, problemIds, beforeProblemId }) => ({
 				url: `/lists/${listId}/items/move`,
@@ -145,6 +151,7 @@ export const listApi = createApi({
 				...readOrder(response),
 				absentProblemIds: response.absent_problem_ids ?? [],
 			}),
+			/** Merges confirmed positions and removes absent rows while the list refetches. */
 			async onQueryStarted({ listId }, { dispatch, queryFulfilled }) {
 				try {
 					const { data: { order, absentProblemIds } } = await queryFulfilled;
@@ -180,6 +187,7 @@ export const listApi = createApi({
 	}),
 });
 
+/** Builds a cache patch for the supplied fields on one saved row. */
 export function updateCachedListItem(
 	listId: number,
 	problemId: string,
