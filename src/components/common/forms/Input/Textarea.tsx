@@ -1,16 +1,20 @@
-import type { ComponentPropsWithRef } from "react";
+import type { AriaAttributes } from "react";
 import "./Textarea.css";
 
-interface TextareaProps extends Omit<ComponentPropsWithRef<"textarea">, "onChange"> {
+interface TextareaProps extends Pick<AriaAttributes, "aria-label" | "aria-invalid" | "aria-describedby"> {
+    value: string;
+    rows?: number;
+    placeholder?: string;
+    readOnly?: boolean;
     compact?: boolean;
+    autoGrow?: boolean;
     onValueChange: (value: string) => void;
 }
 
-type Props = TextareaProps & ({ autoGrow?: false } | { autoGrow: true; value: string });
-
-export default function Textarea({ compact, autoGrow, className = "", onValueChange, ...props }: Props) {
-    const appearance = `form-control${compact ? " form-control-sm" : ""} ${className}`.trim();
-    const input = <textarea {...props} className={appearance}
+/** Renders a controlled textarea that can grow to fit wrapped text. */
+export default function Textarea({ value, compact, autoGrow, onValueChange, ...props }: TextareaProps) {
+    const appearance = compact ? "form-control form-control-sm" : "form-control";
+    const input = <textarea {...props} className={appearance} value={value}
         onChange={event => onValueChange(event.currentTarget.value)} />;
     if (!autoGrow) return input;
 
@@ -18,7 +22,7 @@ export default function Textarea({ compact, autoGrow, className = "", onValueCha
     return (
         <div className="textarea-auto-grow">
             {input}
-            <div className={appearance} aria-hidden="true">{props.value}{"\u200b"}</div>
+            <div className={appearance} aria-hidden="true">{value}{"\u200b"}</div>
         </div>
     );
 }
