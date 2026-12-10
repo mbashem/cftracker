@@ -558,6 +558,8 @@ It checks HTTPS readiness separately. Run it after HTTPS has been configured.
 Create backups from your computer using the streaming procedure above; do not
 schedule server-side dump files. Any scheduled backup should run on your computer
 and needs SSH access, protected local storage, and failure reporting. Protect dumps as secrets.
+The independently deployed [Google Sheets sync](sheets-sync/README.md) runs on the
+VPS and maintains a spreadsheet copy of current application records.
 Restore tests need a separate disposable database: use `pg_restore --no-owner
 --no-privileges` into an empty destination and restore application grants before
 starting the API. Keep initialization SQL and credentials with your recovery plan;

@@ -1,0 +1,12 @@
+[Unit]
+Description=Sync CFTracker application data to Google Sheets
+Wants=network-online.target
+Requires=docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cftracker-sheets-sync/current
+EnvironmentFile=/opt/cftracker-sheets-sync/current/release.env
+ExecStart=/usr/bin/docker compose run --rm -T worker run
+TimeoutStartSec=1h
