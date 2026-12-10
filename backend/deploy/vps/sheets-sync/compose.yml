@@ -1,0 +1,32 @@
+name: cftracker-sheets-sync
+
+services:
+  worker:
+    image: cftracker-sheets-sync:${SHEETS_SYNC_RELEASE:?set SHEETS_SYNC_RELEASE}
+    build:
+      context: .
+    env_file:
+      - /etc/cftracker/sheets-sync.env
+    environment:
+      PGCLIENTENCODING: UTF8
+      PGCONNECT_TIMEOUT: "10"
+      SHEETS_SYNC_CREDENTIALS: /run/sheets-sync/google.json
+      SHEETS_SYNC_STATE_DIR: /var/lib/sheets-sync
+    volumes:
+      - /etc/cftracker/sheets-sync-google.json:/run/sheets-sync/google.json:ro
+      - /var/lib/cftracker-sheets-sync:/var/lib/sheets-sync
+    networks:
+      - database
+      - outbound
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777,size=4m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  database:
+    external: true
+    name: cftracker_database
+  outbound:
