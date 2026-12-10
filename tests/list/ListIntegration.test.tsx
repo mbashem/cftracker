@@ -73,6 +73,7 @@ test.each(["saved", "rejected"])("a selected group is previewed before its reord
   const original = ["100A", "100B", "100C", "100D"].map((problem_id, index) => ({
     ...firstItem, problem_id, position: (index + 1) * 20,
   }));
+  const moveResponse = createDeferred<void>();
   const refreshed = createDeferred<void>();
   const moves: unknown[] = [];
   const savedOrder = [{ problem_id: "100B", position: 5 }, { problem_id: "100D", position: 10 }];
@@ -81,6 +82,7 @@ test.each(["saved", "rejected"])("a selected group is previewed before its reord
     if (requestPath(request) === "/api/v1/lists") return Response.json({ lists: [backendList] });
     if (requestPath(request) === "/api/v1/lists/5/items/move" && request.method === "POST") {
       moves.push(await request.json());
+      await moveResponse.promise;
       return outcome === "saved" ? Response.json({ order: savedOrder, rebalanced: false })
         : Response.json({ error: "The destination problem was removed." }, { status: 409 });
     }
@@ -122,6 +124,10 @@ test.each(["saved", "rejected"])("a selected group is previewed before its reord
 
   fireEvent.click(confirm);
   await waitFor(() => expect(moves).toEqual([{ problem_ids: ["100B", "100D"], before_problem_id: "100A" }]));
+  expect(order()).toEqual(["100B", "100D", "100A", "100C"]);
+  expect(screen.getByRole("button", { name: "Confirm reorder" }).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByRole("button", { name: "Cancel reorder" }).getAttribute("aria-disabled")).toBe("true");
+  await act(async () => moveResponse.resolve());
   await waitFor(() => expect(screen.queryByRole("button", { name: "Confirm reorder" })).toBeNull());
   if (outcome === "saved") {
     await waitFor(() => expect(refreshStarted).toBe(true));

@@ -29,3 +29,7 @@ Use four spaces per indentation level in new TypeScript files, including TSX and
 - Use `undefined` for absent or unspecified application values.
 - Use `null` only when a platform, library, external API, or persisted-data contract requires it, or when a React component intentionally renders nothing.
 - Preserve `null` at those boundaries unless the application deliberately normalizes the value to `undefined`.
+
+## Reuse Existing Utilities
+
+- Use existing helpers from `src/util` and related modules whenever they match the behavior you need. For presence checks, use `isDefined` or `!isDefined` from `src/util/util.ts` so values such as `false`, `0`, and empty strings still count as present.

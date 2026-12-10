@@ -96,7 +96,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     }, []);
 
     /** Runs one bulk action at a time and blocks row writes until it finishes. */
-    async function writeBulk<T>(action: (activeId: number) => Promise<T>): Promise<T> {
+    const writeBulk = useCallback(async <T>(action: (activeId: number) => Promise<T>): Promise<T> => {
         if (isFetching || pendingBulkWrite.current || pendingProblemWrites.current.size > 0) {
             throw new Error("Wait for the current list change to finish.");
         }
@@ -108,7 +108,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
             pendingBulkWrite.current = false;
             setDetails(current => ({ ...current, bulkBusy: false }));
         }
-    }
+    }, [isFetching, listId]);
 
     /** Runs a problem write when that problem and bulk actions are idle. */
     const writeProblem = useCallback(async (problemId: string, action: () => Promise<unknown>) => {
@@ -178,12 +178,12 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     }, [showErrorToast]);
 
     /** Saves the confirmed group move and reports problems removed concurrently. */
-    async function confirmReorder(move: TableRowMove<string>) {
+    const confirmReorder = useCallback(async (move: TableRowMove<string>) => {
         const { absentProblemIds } = await writeBulk(id => moveListItems(id, move.keys, move.beforeKey));
         if (absentProblemIds.length > 0) {
             reportError(new Error("Some problems were already removed. The remaining order has been saved."));
         }
-    }
+    }, [moveListItems, reportError, writeBulk]);
 
     /** Appends imported practice records through the bulk add API. */
     function importItems(items: ListItemInput[]) {

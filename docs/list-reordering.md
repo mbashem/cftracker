@@ -74,7 +74,7 @@ The table receives `rows` in their saved order and a `getRowKey` function that g
 | `onPointerUp` | The captured pointer is released | Recomputes the target at the final pointer position and calls `drop()`. |
 | `stop` | Drop, cancellation, or an invalidated drag | Stops edge scrolling, clears the indicator, and calls `clearReorderShifts()`. It calls `captureMotion()` first when the rows should animate into their next layout. |
 | `clearReorderShifts` | When the active drag ends | Removes the temporary offsets and transitions so normal table layout can resume. |
-| `sameTableOrder` | While a gesture or draft is active | Compares the sequence of keys. A changed sequence or disabled reordering invalidates the move. Updates to cell values alone preserve the draft. |
+| `sameTableOrder` | While a gesture or draft is active | Compares the sequence of keys. A changed sequence invalidates the move. Updates to cell values alone preserve the draft. |
 | `drop` | Pointer release or keyboard drop | Calls `stop()`, then validates the target and starting order. It calls `previewTableRowMove()` to skip a move that would keep the same order. A valid move is sent to the internal `onPreview` callback. |
 | `onPreview` and `previewTableRowMove` | After a valid drop | `onPreview` stores the move and its starting order in `Table`. On render, `previewTableRowMove()` inserts the moving rows before `beforeKey`, or at the end when that key is absent. The table renders this draft and reports its active state through `onPreviewChange`, if supplied. |
 | `captureMotion` and `captureReorderPositions` | Before ending a drag with motion or discarding a staged preview | `captureMotion()` calls `captureReorderPositions()` to snapshot the visual positions before they change. |
@@ -83,6 +83,8 @@ The table receives `rows` in their saved order and a `getRowKey` function that g
 The move carries `leadKey` to identify the row that shows the tick and cross, `keys` for the moving group in order, and optional `beforeKey` for the first row after that group. [Order calculation](../src/components/common/display/table/tableRowOrder.ts) · [Shared table](../src/components/common/display/Table.tsx)
 
 ## Confirming or canceling
+
+The caller can supply a `disabledReason` to block new gestures and pause confirmation controls while keeping any valid preview visible.
 
 - **Cross.** The table's `cancel` callback calls `captureMotion()`, clears the draft, and renders the supplied rows again.
 - **Tick.** The table's `confirmReorder()` calls the supplied `onConfirm(move)` once and pauses duplicate submissions while it runs. The save callback persists the move and supplies the updated rows. If it rejects, the table reports the error through `onError` when provided. When the save settles, the table clears the draft and the handle becomes available again. [Shared table](../src/components/common/display/Table.tsx)

@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type Key, type ReactNode } from "react";
 import type Theme from "../../../util/Theme";
+import { isDefined } from "../../../util/util";
 import useTableReorderGesture, { TableReorderContext } from "./table/useTableReorderGesture";
 import { previewTableRowMove, sameTableOrder, type TableRowMove } from "./table/tableRowOrder";
 import "./table/TableReorder.css";
@@ -18,8 +19,8 @@ export interface TableColumn<Row> {
 
 export interface TableReorderOptions<RowKey extends Key> {
     selection?: ReadonlySet<RowKey>;
+    /** Blocks reorder controls while preserving a valid preview. */
     disabledReason?: string;
-    busy?: boolean;
     rowLabels?: { singular: string; plural: string };
     onPreviewChange?: (previewing: boolean) => void;
     onConfirm: (move: TableRowMove<RowKey>) => void | Promise<void>;
@@ -70,32 +71,44 @@ function Table<Row, RowKey extends Key>({
     const [draft, setDraft] = useState<{ move: TableRowMove<RowKey>; original: readonly Row[] }>();
     const [saving, setSaving] = useState(false);
     const savingRef = useRef(false);
-    const pendingMove = draft && reorder && !reorder.disabledReason && sameTableOrder(draft.original, rows, getRowKey) ? draft.move : undefined;
-    if (draft && !pendingMove) setDraft(undefined);
+    const hasReorder = isDefined(reorder);
+    const pendingMove = useMemo(() => (
+        hasReorder && isDefined(draft) && sameTableOrder(draft.original, rows, getRowKey) ? draft.move : undefined
+    ), [draft, hasReorder, rows, getRowKey]);
+    const previewing = isDefined(pendingMove);
+    if (isDefined(draft) && !previewing) setDraft(undefined);
 
-    const previewing = pendingMove !== undefined;
     const onPreviewChange = reorder?.onPreviewChange;
     useLayoutEffect(() => {
         onPreviewChange?.(previewing);
     }, [onPreviewChange, previewing]);
 
-    const displayRows = useMemo(() => pendingMove ? previewTableRowMove(rows, getRowKey, pendingMove) : rows, [rows, getRowKey, pendingMove]);
-    const keys = useMemo(() => displayRows.map(getRowKey), [displayRows, getRowKey]);
+    const displayRows = useMemo(() => (
+        isDefined(pendingMove) ? previewTableRowMove(rows, getRowKey, pendingMove) : rows
+    ), [rows, getRowKey, pendingMove]);
     const singularRowLabel = reorder?.rowLabels?.singular ?? "row";
     let disabledReason = reorder?.disabledReason;
-    if (!disabledReason && pendingMove) disabledReason = "Confirm or cancel the current reorder.";
-    const busy = saving || reorder?.busy === true;
-    if (!disabledReason && busy) disabledReason = "Wait for the current change to finish.";
-    if (!disabledReason && reorder && (keys.length < 2 || keys.every(key => reorder.selection?.has(key)))) {
+    const confirmationDisabled = saving || isDefined(disabledReason);
+    if (!isDefined(disabledReason) && saving) disabledReason = "Wait for the current reorder to finish.";
+    if (!isDefined(disabledReason) && previewing) disabledReason = "Confirm or cancel the current reorder.";
+    const selection = reorder?.selection;
+    const checkSelection = hasReorder && !isDefined(disabledReason);
+    const { keys, allRowsSelected } = useMemo(() => {
+        const keys = displayRows.map(getRowKey);
+        const allRowsSelected = checkSelection && keys.length >= 2 && isDefined(selection)
+            && selection.size >= keys.length && keys.every(key => selection.has(key));
+        return { keys, allRowsSelected };
+    }, [displayRows, getRowKey, checkSelection, selection]);
+    if (checkSelection && (keys.length < 2 || allRowsSelected)) {
         disabledReason = `Leave at least one other ${singularRowLabel} to drop beside.`;
     }
     const { indicator, captureMotion, ...reorderHandlers } = useTableReorderGesture(
-        keys, reorder?.selection, !reorder || disabledReason !== undefined, move => setDraft({ move, original: rows }),
+        keys, selection, !hasReorder || isDefined(disabledReason), move => setDraft({ move, original: rows }),
     );
 
     /** Submits the staged move once and clears the preview when the save finishes. */
     async function confirmReorder() {
-        if (!reorder || !pendingMove || busy || savingRef.current) return;
+        if (!isDefined(reorder) || !isDefined(pendingMove) || confirmationDisabled || savingRef.current) return;
         savingRef.current = true;
         setSaving(true);
         try {
@@ -134,7 +147,7 @@ function Table<Row, RowKey extends Key>({
             </table>
         </div>
     );
-    if (!reorder) return table;
+    if (!hasReorder) return table;
 
     const rowLabel = indicator?.count === 1 ? singularRowLabel : reorder.rowLabels?.plural ?? "rows";
     return (
@@ -142,7 +155,7 @@ function Table<Row, RowKey extends Key>({
             ...reorderHandlers,
             pendingKey: pendingMove?.leadKey,
             disabledReason,
-            saving: busy,
+            confirmationDisabled,
             confirm: () => void confirmReorder(),
             cancel: () => {
                 captureMotion();
