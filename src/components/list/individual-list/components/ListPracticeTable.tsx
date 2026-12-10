@@ -209,14 +209,14 @@ function ListPracticeTable({
         },
     ], [onError, onSave, onSaveRating, onSelectItem, theme]);
 
-    const rows: PracticeRow[] = items.map(item => ({
+    const rows = useMemo<PracticeRow[]>(() => items.map(item => ({
         item,
         problem: problemsById.get(item.problemId),
         status: effectiveStatus(item),
         selected: selection.has(item.problemId),
         selectionLocked: reorderPreviewing,
         busy: bulkBusy || reorderPreviewing || savingProblemIds.has(item.problemId),
-    }));
+    })), [items, problemsById, effectiveStatus, selection, reorderPreviewing, bulkBusy, savingProblemIds]);
     const anySelected = rows.some(row => row.selected);
     const allSelected = anySelected && rows.every(row => row.selected);
     const selectionLabel = anySelected ? "Deselect visible problems" : "Select visible problems";

@@ -232,7 +232,7 @@ export default function useTableReorderGesture<RowKey extends Key>(
 interface ReorderControls extends Omit<ReturnType<typeof useTableReorderGesture<Key>>, "indicator" | "captureMotion"> {
     pendingKey?: Key;
     disabledReason?: string;
-    saving: boolean;
+    confirmationDisabled: boolean;
     confirm: () => void;
     cancel: () => void;
 }

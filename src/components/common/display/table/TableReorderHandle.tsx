@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, type Key } from "react";
 import { faGrip } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { isDefined } from "../../../../util/util";
 import Button from "../../buttons/Button";
 import ConfirmCancelButtons from "../../buttons/ConfirmCancelButtons";
 import { TableReorderContext } from "./useTableReorderGesture";
@@ -26,12 +27,12 @@ export default function TableReorderHandle({ rowKey, label = `Reorder ${String(r
                 label="Save or cancel reorder"
                 buttonClassName="px-1"
                 confirm={{
-                    label: "Confirm reorder", ref: confirmButton, "aria-disabled": controls.saving,
-                    onClick: controls.saving ? undefined : controls.confirm,
+                    label: "Confirm reorder", ref: confirmButton, "aria-disabled": controls.confirmationDisabled,
+                    onClick: controls.confirmationDisabled ? undefined : controls.confirm,
                 }}
                 cancel={{
-                    label: "Cancel reorder", "aria-disabled": controls.saving,
-                    onClick: controls.saving ? undefined : controls.cancel,
+                    label: "Cancel reorder", "aria-disabled": controls.confirmationDisabled,
+                    onClick: controls.confirmationDisabled ? undefined : controls.cancel,
                 }}
             />
         );
@@ -39,7 +40,7 @@ export default function TableReorderHandle({ rowKey, label = `Reorder ${String(r
     const instructions = controls.disabledReason ?? "Drag to reorder. With the keyboard, press Space, use the arrow keys, then press Space again.";
     return (
         <Button ref={grip} compact variant="ghost" className="table-reorder-handle px-1"
-            aria-label={label} aria-description={instructions} title={instructions} aria-disabled={controls.disabledReason !== undefined}
+            aria-label={label} aria-description={instructions} title={instructions} aria-disabled={isDefined(controls.disabledReason)}
             onPointerDown={event => controls.onPointerDown(event, rowKey)}
             onPointerMove={controls.onPointerMove} onPointerUp={controls.onPointerUp}
             onPointerCancel={controls.onPointerCancel} onLostPointerCapture={controls.onPointerCancel}
