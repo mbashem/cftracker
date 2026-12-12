@@ -41,6 +41,12 @@ clean:
 run:
 	@go run cmd/api/main.go
 
+.PHONY: sheets-sync
+sheets-sync:
+	@set -e; \
+	if [ -f .sheets-sync/env.sh ]; then . ./.sheets-sync/env.sh; fi; \
+	python3 -B deploy/vps/sheets-sync/sheets_sync.py run
+
 test:
 	@$(MAKE) test-unit
 

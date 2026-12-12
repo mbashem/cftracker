@@ -2,6 +2,13 @@
 
 Keep at most one consecutive blank line in code files, including tests and scripts. Lines containing only spaces or tabs count as blank. This rule does not apply to documentation, prose, or skill instruction files.
 
+# Meaningful names and comments
+
+Apply this rule to all code, tests, and scripts in this repository.
+
+- Use meaningful names that make the role of each variable, function, type, and module clear in context.
+- Add concise comments that explain what code is intended to accomplish. Include the purpose, expected outcome, or relevant constraint when a senior engineer would otherwise have to infer it. Skip comments that merely restate obvious code.
+
 # Remote server work is guided only
 
 For remote VPS/backend server work, provide instructions for the user to execute
