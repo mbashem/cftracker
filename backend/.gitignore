@@ -1,3 +1,4 @@
 tmp/
 .env*
 !.env.example
+.sheets-sync/

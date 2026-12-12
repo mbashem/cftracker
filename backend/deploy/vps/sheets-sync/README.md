@@ -4,6 +4,8 @@ The VPS worker maintains the latest synced application data in a private Google 
 
 The worker reads the four application tables in a single read-only PostgreSQL snapshot. SQLite stores the destination, sheet IDs, stable row positions, last confirmed hashes, and any unconfirmed write batch under `/var/lib/cftracker-sheets-sync`. A steady-state run sends only changed rows and makes zero Sheets API calls if the database is unchanged. Cleared slots are reused within the same tab. All four tabs are managed by the worker. Give readers viewer access and avoid editing, sorting, inserting, or deleting rows in those tabs.
 
+SQLite tracks occupied rows and reusable row numbers separately. The worker upgrades an existing row map locally on first use. A worker that supports only row-map version 1 requires a fresh map rebuilt from Sheets before it can resume. Finish any pending writes with the current worker before downgrading.
+
 ## Initial configuration
 
 1. Enable the Google Sheets API in a Google Cloud project. Create a service account and a JSON key. Create a private spreadsheet and share it with the service account's email address as an editor. The worker creates the four application tabs. Google account data, emails, practice notes, and other user data will be copied into this spreadsheet.
@@ -30,6 +32,20 @@ The worker reads the four application tables in a single read-only PostgreSQL sn
    ```
 
 The worker uses the `cftracker_database` Docker network and its own outbound network. The spreadsheet ID is the part of the Google Sheets URL between `/d/` and the next slash. Keep credentials and local SQLite state private. An unconfirmed batch in SQLite may include row contents.
+
+## Run once locally
+
+With `psql` on `PATH`, set the PostgreSQL `PG*` connection variables and the
+`SHEETS_SYNC_SPREADSHEET_ID`, `SHEETS_SYNC_CREDENTIALS`, and `SHEETS_SYNC_STATE_DIR`
+variables. Use absolute paths for the JSON key and the existing state directory.
+You can put shell `export` statements in `backend/.sheets-sync/env.sh`. Git ignores
+this directory, and the Make target loads the file when present. For a direct
+Python invocation, source the file in your shell first.
+Run from the repository root.
+
+```sh
+make -C backend sheets-sync
+```
 
 ## Install or upgrade
 
