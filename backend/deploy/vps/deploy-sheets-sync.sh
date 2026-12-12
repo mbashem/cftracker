@@ -30,7 +30,7 @@ done
 
 release=$(mktemp -d "$root/releases/release.XXXXXXXX")
 export SHEETS_SYNC_RELEASE=${release##*/}
-install -m 600 "$source_dir"/{compose.yml,Dockerfile,sheets_sync.py} "$release/"
+install -m 600 "$source_dir"/{compose.yml,Dockerfile} "$source_dir"/*.py "$release/"
 printf 'SHEETS_SYNC_RELEASE=%s\n' "$SHEETS_SYNC_RELEASE" > "$release/release.env"
 compose() { docker compose --project-directory "$release" "$@"; }
 compose config --quiet
