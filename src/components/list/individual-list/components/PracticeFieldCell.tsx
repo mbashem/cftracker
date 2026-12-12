@@ -1,7 +1,5 @@
 import { useId, useState } from "react";
-import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import Button from "../../../common/buttons/Button";
+import ConfirmCancelButtons from "../../../common/buttons/ConfirmCancelButtons";
 import Form from "../../../common/forms/Form";
 import DateTimeInput from "../../../common/forms/Input/DateTimeInput";
 import Input from "../../../common/forms/Input/Input";
@@ -19,6 +17,7 @@ interface Props {
     save: (value: string) => Promise<void>;
 }
 
+/** Edits one practice field and keeps its draft local until save. */
 export default function PracticeFieldCell({ field, problemId, value, busy, save }: Props) {
     const errorId = useId();
     const [showDateInput, setShowDateInput] = useState(false);
@@ -29,12 +28,14 @@ export default function PracticeFieldCell({ field, problemId, value, busy, save 
     const label = `${fieldLabel} for ${problemId}`;
     const actionLabel = `${fieldLabel.toLowerCase()} for ${problemId}`;
 
+    /** Discards the draft and closes the date editor. */
     function cancel() {
         setDraft(undefined);
         setError(undefined);
         setShowDateInput(false);
     }
 
+    /** Saves a changed field and retains the draft on failure. */
     async function submit() {
         if (!changed || busy) return;
         setError(undefined);
@@ -65,7 +66,7 @@ export default function PracticeFieldCell({ field, problemId, value, busy, save 
         <Form onSubmit={submit} onKeyDown={event => {
             if (event.key === "Escape" && !busy) cancel();
         }}>
-            {field === "notes" && <Textarea {...control} rows={3} className="practice-notes-input" placeholder="Add notes" />}
+            {field === "notes" && <Textarea {...control} rows={3} autoGrow placeholder="Add notes" />}
             {field === "solvedOn" && (
                 <DateTimeInput
                     {...control}
@@ -87,12 +88,11 @@ export default function PracticeFieldCell({ field, problemId, value, busy, save 
             {(changed || showDateInput) && (
                 <div className="d-flex align-items-center mt-1">
                     {field === "notes" && changed && <small className="theme-text-muted me-auto">{[...draft].length}/{MAX_NOTES_LENGTH}</small>}
-                    <Button type="submit" variant="ghost" compact aria-label={`Save ${actionLabel}`} disabled={busy || !changed}>
-                        <FontAwesomeIcon icon={faCheck} />
-                    </Button>
-                    <Button variant="ghost" compact aria-label={`Cancel ${actionLabel}`} disabled={busy} onClick={cancel}>
-                        <FontAwesomeIcon icon={faXmark} />
-                    </Button>
+                    <ConfirmCancelButtons
+                        label={`Save or cancel ${actionLabel}`}
+                        confirm={{ label: `Save ${actionLabel}`, type: "submit", disabled: busy || !changed }}
+                        cancel={{ label: `Cancel ${actionLabel}`, onClick: cancel, disabled: busy }}
+                    />
                 </div>
             )}
             {error && <small id={errorId} role="alert" className="theme-text-danger d-block mt-1">{error}</small>}

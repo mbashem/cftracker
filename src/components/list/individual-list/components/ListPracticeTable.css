@@ -1,10 +1,10 @@
 .practice-table {
     table-layout: fixed;
-    min-width: 78.75rem;
+    min-width: 80rem;
 }
 
 .practice-column-selection {
-    width: 2.25rem;
+    width: 3.5rem;
 }
 
 .practice-column-id {
@@ -47,8 +47,4 @@
 
 .practice-date {
     font-variant-numeric: tabular-nums;
-}
-
-.practice-notes-input {
-    resize: vertical;
 }

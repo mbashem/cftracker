@@ -59,13 +59,14 @@ function useListApi() {
 		}
 	}, [updateListItemMutation]);
 
-	async function moveListItems(listId: number, problemIds: string[], beforeProblemId?: string) {
+	/** Saves the selected problems before the anchor or at the end of the list. */
+	const moveListItems = useCallback(async (listId: number, problemIds: string[], beforeProblemId?: string) => {
 		try {
 			return await moveListItemsMutation({ listId, problemIds, beforeProblemId }).unwrap();
 		} catch (error) {
 			throw new Error(backendErrorMessage(error, "Failed to move list items."));
 		}
-	}
+	}, [moveListItemsMutation]);
 
 	/** Remove one or more problems through the sole bulk-remove contract. */
  async function removeProblemsFromList(listId: number, problemIds: string[]) {
