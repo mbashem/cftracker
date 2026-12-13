@@ -51,6 +51,7 @@ def main() -> int:
                 sync = SheetsSync(row_map_db, sheets, spreadsheet_id)
 
                 if args.command == "run":
+                    logging.info("Starting Google Sheets sync. Reading the PostgreSQL snapshot.")
                     counts = sync.run(read_snapshot())
                     logging.info("Sync complete. Inserted %d, updated %d, removed %d.",
                                  counts.inserted, counts.updated, counts.removed)
