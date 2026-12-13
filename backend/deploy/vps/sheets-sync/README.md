@@ -49,6 +49,22 @@ make -C backend sheets-sync
 
 ## Install or upgrade
 
+For routine updates, run the one-command updater from the repository root on
+your Mac. Use the same SSH alias or `USER@HOST` as the main backend updater.
+
+```sh
+bash backend/deploy/vps/update-sheets-sync.sh SSH_TARGET
+```
+
+The updater packages the local working copy of the worker, uploads it over SSH,
+and invokes the VPS installer. Review local worker changes before running it.
+It requires SSH key access and noninteractive `sudo`, and it keeps the installed
+interval by default. Pass `4` or `6` after `SSH_TARGET` to set a different
+interval. The installer uses the existing VPS credentials and SQLite state,
+runs a production sync and read-back verification, and lists the timer.
+
+For a manual install or upgrade, use the commands below.
+
 Copy `deploy-sheets-sync.sh` and the neighboring `sheets-sync/` directory to the VPS or use a checkout there. Run this on the VPS.
 
 ```sh
