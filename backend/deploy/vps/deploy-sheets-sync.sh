@@ -36,28 +36,8 @@ compose() { docker compose --project-directory "$release" "$@"; }
 compose config --quiet
 compose build worker
 
-# The worker's own lock protects SQLite from scheduled and manual runs during rollout.
-previous=$(readlink "$root/current" || true)
-timer_was_active=false
-if systemctl is-active --quiet cftracker-sheets-sync.timer; then
-    timer_was_active=true
-    systemctl stop cftracker-sheets-sync.timer
-fi
-restore_on_error() {
-    if [[ -n $previous ]]; then
-        ln -sfn "$previous" "$root/.current-new"
-        mv -Tf "$root/.current-new" "$root/current"
-    fi
-    if $timer_was_active; then
-        systemctl start cftracker-sheets-sync.timer || true
-    fi
-}
-trap restore_on_error ERR
-# Run the new release against the shared state before switching the timer to it.
-compose run --rm -T worker run
-compose run --rm -T worker verify
-
-install -m 644 "$source_dir/cftracker-sheets-sync.service" /etc/systemd/system/cftracker-sheets-sync.service
+# Preflight against a copy of SQLite before pausing the current schedule.
+compose run --rm -T worker check-release
 cat > "$release/cftracker-sheets-sync.timer" <<EOF
 [Unit]
 Description=Run CFTracker Sheets sync every $interval hours
@@ -69,10 +49,71 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+
+previous=$(readlink "$root/current" || true)
+timer_was_active=false
+units_changed=false
+live_state_in_use=false
+for unit in cftracker-sheets-sync.service cftracker-sheets-sync.timer; do
+    if [[ -f /etc/systemd/system/$unit ]]; then
+        cp "/etc/systemd/system/$unit" "$release/previous-$unit"
+    fi
+done
+
+recover_on_error() {
+    trap - ERR
+    # Attempt all recovery steps even if one systemd or file operation fails.
+    set +e
+    if $live_state_in_use; then
+        # Writes or a SQLite migration may have landed. Retain their compatible worker and map.
+        echo "The candidate remains selected at $release. Inspect the failure before retrying." >&2
+    elif $units_changed; then
+        for unit in cftracker-sheets-sync.service cftracker-sheets-sync.timer; do
+            if [[ -f $release/previous-$unit ]]; then
+                install -m 644 "$release/previous-$unit" "/etc/systemd/system/$unit"
+            else
+                rm -f -- "/etc/systemd/system/$unit"
+            fi
+        done
+        if [[ -n $previous ]]; then
+            ln -sfn "$previous" "$root/.current-new"
+            mv -Tf "$root/.current-new" "$root/current"
+        else
+            rm -f -- "$root/current"
+        fi
+        systemctl daemon-reload || echo 'Could not reload the restored Sheets sync units.' >&2
+    fi
+    if $timer_was_active; then
+        systemctl start cftracker-sheets-sync.timer || echo 'Could not restart the Sheets sync timer.' >&2
+    fi
+    exit 1
+}
+trap recover_on_error ERR
+
+if systemctl is-active --quiet cftracker-sheets-sync.timer; then
+    timer_was_active=true
+    systemctl stop cftracker-sheets-sync.timer
+fi
+if [[ -n $previous ]]; then
+    worker_status=$(systemctl show -p ActiveState --value cftracker-sheets-sync.service)
+    case $worker_status in
+        active|activating|deactivating|reloading)
+            echo 'Wait for the existing Sheets sync service to finish before updating.' >&2
+            recover_on_error ;;
+    esac
+fi
+
+units_changed=true
+install -m 644 "$source_dir/cftracker-sheets-sync.service" /etc/systemd/system/cftracker-sheets-sync.service
 install -m 644 "$release/cftracker-sheets-sync.timer" /etc/systemd/system/cftracker-sheets-sync.timer
 ln -sfn "$release" "$root/.current-new"
 mv -Tf "$root/.current-new" "$root/current"
 systemctl daemon-reload
+
+# Select the candidate before it can migrate the shared map or write to Sheets.
+live_state_in_use=true
+compose run --rm -T worker run
+compose run --rm -T worker verify
 systemctl enable --now cftracker-sheets-sync.timer
 trap - ERR
 systemctl list-timers cftracker-sheets-sync.timer

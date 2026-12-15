@@ -2,7 +2,7 @@ import json
 import sqlite3
 from typing import NamedTuple, Protocol, TypeAlias
 
-from google_sheets import SheetRequest, SheetTabTitle, TabProperties, resize, update_cells
+from google_sheets import SheetsBatchRejected, SheetRequest, SheetTabTitle, TabProperties, resize, update_cells
 from row_data import (
     TABLES, DatabaseRowKey, EncodedRow, PostgresSnapshot, SyncedRowHash, TableName,
     TableSnapshot, digest, identity, packed,
@@ -165,14 +165,27 @@ class SheetsSync:
             if observed != expected:
                 raise RuntimeError(f"{table}: sheet data does not match local state")
 
-    def finish_pending(self) -> None:
+    def finish_pending(self, *, newly_queued: bool = False) -> None:
         pending_batch = self.db.execute("SELECT batch FROM pending WHERE id = 1").fetchone()
         if not pending_batch:
             return
 
         # Retry the exact cell writes if Google applied the batch before the response was lost.
         table, capacity, requests, slot_updates = json.loads(pending_batch[0])
-        self.sheets.write(requests)
+        try:
+            self.sheets.write(requests)
+        except SheetsBatchRejected as error:
+            # Only discard a batch when no earlier attempt could have reached Sheets.
+            if newly_queued and error.first_attempt:
+                with self.db:
+                    self.db.execute("DELETE FROM pending WHERE id = 1")
+                retry_message = "The next run will replan from the last confirmed row map."
+            else:
+                retry_message = "The next run will retry the exact saved batch because an earlier write may have landed."
+            raise RuntimeError(
+                f"Sheets sync stopped on {table}: Google rejected the batch "
+                f"(HTTP {error.status}, row count {len(slot_updates)}). {retry_message}"
+            ) from error
 
         # Commit the slot moves only after Google confirms the writes or clears.
         with self.db:
@@ -252,7 +265,7 @@ class SheetsSync:
         with self.db:
             self.db.execute("INSERT INTO pending VALUES (1, ?)",
                             (packed((table, capacity, requests, slot_updates)),))
-        self.finish_pending()
+        self.finish_pending(newly_queued=True)
         return capacity
 
     def run(self, snapshot: PostgresSnapshot) -> SyncCounts:
