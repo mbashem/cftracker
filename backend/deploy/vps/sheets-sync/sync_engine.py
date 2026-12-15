@@ -155,8 +155,22 @@ class SheetsSync:
         return {number for number, in self.db.execute("SELECT row_number FROM free_slots WHERE tab = ?", (table,))}
 
     def verify(self) -> None:
+        if not self.db.execute("SELECT 1 FROM target").fetchone():
+            raise RuntimeError("Run the initial sync before verifying")
+        if self.db.execute("SELECT 1 FROM pending").fetchone():
+            raise RuntimeError("A batch is pending. Run the sync before verifying.")
+
+        # A partial row map could otherwise pass by silently skipping a managed tab.
+        registered_tabs: dict[TableName, int] = dict(self.db.execute("SELECT name, sheet_id FROM tabs"))
+        missing_tabs = TABLES.keys() - registered_tabs.keys()
+        unexpected_tabs = registered_tabs.keys() - TABLES.keys()
+        if missing_tabs:
+            raise RuntimeError(f"Local row map is missing managed tabs: {', '.join(sorted(missing_tabs))}")
+        if unexpected_tabs:
+            raise RuntimeError(f"Local row map has unexpected tabs: {', '.join(sorted(unexpected_tabs))}")
+
         tabs = self.sheets.tabs()
-        for table, tab_id in self.db.execute("SELECT name, sheet_id FROM tabs"):
+        for table, tab_id in registered_tabs.items():
             tab = tabs.get(table)
             if tab is None or tab.get("sheetId") != tab_id:
                 raise RuntimeError(f"{table}: sheet ID does not match local state")

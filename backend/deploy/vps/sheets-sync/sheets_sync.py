@@ -82,12 +82,6 @@ def main() -> int:
                 else:
                     # Verify tab IDs, occupied rows, keys, and value hashes against the
                     # SQLite map without changing sheet cells or saved row assignments.
-                    # Require an initialized map and let a normal sync finish any
-                    # unconfirmed batch first, since it may already be visible in Sheets.
-                    if not row_map_db.execute("SELECT 1 FROM target").fetchone():
-                        raise RuntimeError("Run the initial sync before verifying")
-                    if row_map_db.execute("SELECT 1 FROM pending").fetchone():
-                        raise RuntimeError("A batch is pending. Run the sync before verifying.")
                     sync.verify()
                     logging.info("Sheet contents match the local map.")
     except RuntimeError as error:
