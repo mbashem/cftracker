@@ -11,11 +11,24 @@ import subprocess
 
 from google_sheets import GoogleSheets
 from postgres_snapshot import read_snapshot
-from sync_engine import SheetsSync
+from sync_engine import SheetsClient, SheetsSync
+
+def check_release(row_map_path: Path, sheets: SheetsClient, spreadsheet_id: str) -> None:
+    # Exercise migration on a temporary copy so a failed candidate leaves the active map readable.
+    with contextlib.closing(sqlite3.connect(":memory:")) as trial_row_map:
+        if row_map_path.exists():
+            row_map_uri = row_map_path.resolve().as_uri() + "?mode=ro"
+            with contextlib.closing(sqlite3.connect(row_map_uri, uri=True)) as active_row_map:
+                active_row_map.backup(trial_row_map)
+        SheetsSync(trial_row_map, sheets, spreadsheet_id)
+
+    read_snapshot()
+    sheets.tabs()
+    logging.info("Release preflight passed. PostgreSQL, Sheets, and row-map migration are ready.")
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sync CFTracker application data to Google Sheets")
-    parser.add_argument("command", choices=("run", "rebuild-map", "verify"))
+    parser.add_argument("command", choices=("run", "rebuild-map", "verify", "check-release"))
     args = parser.parse_args()
 
     os.umask(0o077)
@@ -38,16 +51,21 @@ def main() -> int:
         return 1
 
     try:
-        # Serialize all commands so row addresses stay valid through each write or recovery.
+        row_map_path = row_map_directory / "sync.sqlite3"
+        sheets = GoogleSheets(spreadsheet_id, service_account_key_path)
+        if args.command == "check-release":
+            # The SQLite backup is consistent on its own, so preflight can run alongside a scheduled sync.
+            check_release(row_map_path, sheets, spreadsheet_id)
+            return 0
+
+        # Hold row addresses stable while syncing, rebuilding, or verifying the live map.
         with (row_map_directory / "sync.lock").open("a") as worker_lock:
             try:
                 fcntl.flock(worker_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise RuntimeError("Another Sheets sync command is running") from None
 
-            row_map_path = row_map_directory / "sync.sqlite3"
             with contextlib.closing(sqlite3.connect(row_map_path)) as row_map_db:
-                sheets = GoogleSheets(spreadsheet_id, service_account_key_path)
                 sync = SheetsSync(row_map_db, sheets, spreadsheet_id)
 
                 if args.command == "run":

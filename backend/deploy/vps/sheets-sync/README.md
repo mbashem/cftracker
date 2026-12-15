@@ -63,6 +63,14 @@ interval by default. Pass `4` or `6` after `SSH_TARGET` to set a different
 interval. The installer uses the existing VPS credentials and SQLite state,
 runs a production sync and read-back verification, and lists the timer.
 
+Before switching releases, the installer checks PostgreSQL and Sheets and tests
+SQLite migration on an in-memory copy. It selects the new release before the
+first live sync. If that sync or its verification fails, the new release stays
+selected to match any changes already made to the shared map or Sheets. An
+existing timer resumes with that release. Inspect the reported failure before
+retrying. The key and SQLite directory are mounted at runtime and stay outside
+the worker image.
+
 For a manual install or upgrade, use the commands below.
 
 Copy `deploy-sheets-sync.sh` and the neighboring `sheets-sync/` directory to the VPS or use a checkout there. Run this on the VPS.
@@ -84,7 +92,9 @@ Run immediately with `sudo systemctl start cftracker-sheets-sync.service`. A run
 
 ## Recover the local map
 
-If SQLite state is missing or row positions have been changed manually, stop the timer and wait for the service to finish before recovery. If the worker reports a pending batch, let it replay before making any manual spreadsheet edits. If rows were already moved while a batch was pending, preserve the SQLite file and have the operator inspect the sheet and pending batch before running the worker again.
+If SQLite state is missing or row positions have been changed manually, stop the timer and wait for the service to finish before recovery. If the worker reports a pending batch with an uncertain outcome, let it replay before making any manual spreadsheet edits. If rows were already moved while a batch was pending, preserve the SQLite file and inspect the sheet and pending batch before running the worker again.
+
+If Google rejects a newly queued batch with HTTP 400, 413, or 422 on its first attempt, the worker logs the tab, row count, and status and stops that run. The next run plans the remaining updates from the latest PostgreSQL snapshot and the last confirmed row map. If an earlier attempt may have reached Sheets, the worker keeps the pending batch and retries the same writes before sending new changes.
 
 From a root shell on the VPS, run the following using the active release. Recovery validates headers and unique keys and saves the observed row positions. Follow with a normal run to reconcile the sheet with PostgreSQL, then verify it and restart the timer.
 

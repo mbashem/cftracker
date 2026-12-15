@@ -26,6 +26,12 @@ class TabProperties(TypedDict):
     title: SheetTabTitle
     gridProperties: GridProperties
 
+class SheetsBatchRejected(RuntimeError):
+    def __init__(self, status: int, *, first_attempt: bool) -> None:
+        self.status = status
+        self.first_attempt = first_attempt
+        super().__init__(f"Google Sheets rejected the batch (HTTP {status})")
+
 class GoogleSheets:
     def __init__(self, spreadsheet_id: str, service_account_key_path: Path) -> None:
         self.base = f"https://sheets.googleapis.com/v4/spreadsheets/{quote(spreadsheet_id, safe='')}"
@@ -79,6 +85,9 @@ class GoogleSheets:
             except HTTPError as error:
                 status = error.code
                 error.close()
+                # A rejection after an HTTP retry cannot rule out a write on an earlier attempt.
+                if url.endswith(":batchUpdate") and status in (400, 413, 422):
+                    raise SheetsBatchRejected(status, first_attempt=attempt == 0) from None
                 if not retry or status not in (429, 500, 502, 503, 504) or attempt == 4:
                     raise RuntimeError(f"Google API returned HTTP {status}") from None
                 time.sleep(2 ** attempt)
