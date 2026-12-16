@@ -68,6 +68,8 @@ Use:
 
 ## Validation
 
+See the repository’s [testing disclosure](./README.md#testing-disclosure).
+
 Run the app locally and manually test the affected flow before pushing your branch.
 
 Install the exact dependency tree. This also enables the repository-managed Git hooks for the current clone:

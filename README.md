@@ -4,6 +4,11 @@ CFTracker is a Codeforces companion app for browsing contests and problems, chec
 
 Backend setup and development documentation is available in the [backend README](./backend/README.md).
 
+## Testing disclosure
+
+> [!IMPORTANT]
+> **Most automated tests were generated with AI because of time constraints.** Many of these tests have had limited human review for correctness and coverage.
+
 ## Features
 
 - Handle-aware Home dashboard with weekly, monthly, yearly, and custom practice snapshots and quick actions.
