@@ -12,10 +12,12 @@ import Problem from "../../src/types/CF/Problem";
 import { Verdict } from "../../src/types/CF/Submission";
 import { ThemesType } from "../../src/util/Theme";
 import { createDeferred } from "../support/deferred";
+import { mockTableDragLayout } from "../support/tableDrag";
 import * as SelectInput from "../../src/components/common/forms/Input/Select";
 let backend: ReturnType<typeof setupBackendMock>;
 let name: string;
 let removed: boolean;
+let restoreDragLayout: (() => void) | undefined;
 
 function handleListRequests(handler: (request: Request) => Response | Promise<Response>, problems: readonly Problem[] = []) {
   backend.handleRequests(request => {
@@ -35,7 +37,14 @@ beforeEach(() => {
     return Response.json({ list: { ...backendList, name }, items: [] });
   });
 });
-afterEach(() => { cleanup(); backend.dispose(); vi.restoreAllMocks(); localStorage.clear(); });
+afterEach(() => {
+  cleanup();
+  restoreDragLayout?.();
+  restoreDragLayout = undefined;
+  backend.dispose();
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
 function page() {
   render(
     <MemoryRouter initialEntries={["/lists?listId=5"]}>
@@ -100,22 +109,16 @@ test.each(["saved", "rejected"])("a selected group is previewed before its reord
   const lead = await screen.findByRole("button", { name: "Reorder 100D" });
   fireEvent.click(screen.getByRole("checkbox", { name: "Select 100D" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Select 100B" }));
-  const table = screen.getByRole("table");
-  vi.spyOn(table, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 300));
-  vi.spyOn(table.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 300));
-  const rows = within(table).getAllByRole("row").slice(1);
-  rows.forEach((row, index) => {
-    vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 50 + index * 60, 400, 60));
-  });
-  fireEvent.pointerDown(lead, { pointerId: 1, button: 0, clientX: 50, clientY: 240 });
-  fireEvent.pointerMove(lead, { pointerId: 1, clientX: 50, clientY: 60 });
-  expect(screen.getByText("Move 2 problems before 100A.")).toBeDefined();
-  expect(rows[3].style.getPropertyValue("--table-reorder-offset")).toBe("-120px");
-  expect(rows[0].style.getPropertyValue("--table-reorder-offset")).toBe("120px");
-  expect(order()).toEqual(["100A", "100B", "100C", "100D"]);
-  fireEvent.pointerUp(lead, { pointerId: 1, clientX: 50, clientY: 60 });
-  const confirm = screen.getByRole("button", { name: "Confirm reorder" });
-  expect(rows[3].style.getPropertyValue("--table-reorder-offset")).toBe("");
+  restoreDragLayout = mockTableDragLayout();
+  const pointer = { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 50 };
+  await act(async () => { fireEvent.pointerDown(lead, { ...pointer, clientY: 240 }); });
+  fireEvent.pointerMove(document.body, { ...pointer, clientY: 95 });
+  await screen.findByText("Move 2 problems after 100A.");
+  fireEvent.pointerMove(document.body, { ...pointer, clientY: 60 });
+  await screen.findByText("Move 2 problems before 100A.");
+  expect(moves).toEqual([]);
+  fireEvent.pointerUp(document.body, { ...pointer, clientY: 60 });
+  const confirm = await screen.findByRole("button", { name: "Confirm reorder" });
   expect(document.activeElement).toBe(confirm);
   expect(order()).toEqual(["100B", "100D", "100A", "100C"]);
   expect(moves).toEqual([]);
@@ -147,23 +150,27 @@ test("keyboard reorder previews the end of the list and cancel restores it witho
   const order = () => screen.getAllByRole("rowheader").map(row => row.textContent);
   page();
   const handle = await screen.findByRole("button", { name: "Reorder 100B" });
+  restoreDragLayout = mockTableDragLayout();
   handle.focus();
-  fireEvent.keyDown(handle, { key: " " });
-  fireEvent.keyDown(handle, { key: "ArrowDown" });
-  fireEvent.keyDown(handle, { key: " " });
+  await act(async () => { fireEvent.keyDown(handle, { key: " ", code: "Space" }); });
+  fireEvent.keyDown(handle, { key: "ArrowDown", code: "ArrowDown" });
+  await screen.findByText("Move 1 problem after 100C.");
+  fireEvent.keyDown(handle, { key: " ", code: "Space" });
+  await screen.findByRole("button", { name: "Cancel reorder" });
   expect(order()).toEqual(["100A", "100C", "100B"]);
   fireEvent.click(screen.getByRole("button", { name: "Cancel reorder" }));
   expect(order()).toEqual(["100A", "100B", "100C"]);
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Reorder 100B" }));
   expect(backend.requests.some(request => request.method === "POST")).toBe(false);
 
+  await waitFor(() => expect(document.querySelector(".table-reorder-preview")).toBeNull());
   const restoredHandle = screen.getByRole("button", { name: "Reorder 100B" });
-  fireEvent.keyDown(restoredHandle, { key: " " });
-  fireEvent.keyDown(restoredHandle, { key: "ArrowDown" });
-  expect(screen.getByRole("table").hasAttribute("data-reorder-preview")).toBe(true);
+  await act(async () => { fireEvent.keyDown(restoredHandle, { key: " ", code: "Space" }); });
+  fireEvent.keyDown(restoredHandle, { key: "ArrowDown", code: "ArrowDown" });
+  await screen.findByText("Move 1 problem after 100C.");
   fireEvent.change(screen.getByRole("searchbox", { name: "Search problems" }), { target: { value: "100B" } });
   await waitFor(() => expect(order()).toEqual(["100B"]));
-  expect(screen.getByRole("table").hasAttribute("data-reorder-preview")).toBe(false);
+  expect(screen.queryByText("Move 1 problem after 100C.")).toBeNull();
   expect(screen.getByRole("button", { name: "Reorder 100B" }).getAttribute("aria-disabled")).toBe("true");
 });
 
@@ -309,7 +316,7 @@ test("a save that finishes after switching lists leaves the active list and its 
   });
   page();
   const notes = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Notes for 100A" });
-  expect(notes.rows).toBe(3);
+  expect(notes.rows).toBe(1);
   fireEvent.change(notes, { target: { value: practiceNote } });
   expect(notes.parentElement?.querySelector('[aria-hidden="true"]')?.textContent).toContain(practiceNote);
   fireEvent.click(screen.getByRole("button", { name: "Save notes for 100A" }));

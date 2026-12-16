@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type Theme from "../../../util/Theme";
 import useToast from "../../../hooks/useToast";
 import Loading from "../../common/display/Loading";
-import type { TableReorderOptions } from "../../common/display/Table";
+import type { TableReorderOptions } from "../../common/table/Table";
 import type { List } from "../../../types/list";
 import ListPracticeTable from "./components/ListPracticeTable";
 import ListSelectionActions from "./components/ListSelectionActions";

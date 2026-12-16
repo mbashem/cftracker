@@ -6,6 +6,13 @@ export interface TableRowMove<RowKey extends Key> {
     beforeKey?: RowKey;
 }
 
+/** Gets the moving group in table order, or only the grabbed row when it is unselected. */
+export function getMovingTableRowKeys<RowKey extends Key>(
+    keys: readonly RowKey[], leadKey: RowKey, selection?: ReadonlySet<RowKey>,
+) {
+    return selection?.has(leadKey) ? keys.filter(key => selection.has(key)) : [leadKey];
+}
+
 /** Compares the sequence of row keys independently of cell values. */
 export function sameTableOrder<Row>(first: readonly Row[], second: readonly Row[], getKey: (row: Row) => Key) {
     return first === second || (first.length === second.length && first.every((row, index) => getKey(row) === getKey(second[index])));

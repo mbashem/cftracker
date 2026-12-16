@@ -13,15 +13,17 @@
     touch-action: auto;
 }
 
-.table[data-reorder-preview] tbody > tr {
-    transform: translateY(var(--table-reorder-offset, 0px));
-    transition: transform 160ms ease-out;
+.table-reorder-preview {
+    position: relative;
+    opacity: 0.9;
+    pointer-events: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .table[data-reorder-preview] tbody > tr {
-        transition: none;
-    }
+/* Place earlier selected rows above the overlay's anchor at the grabbed row. */
+.table-reorder-preview-before {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
 }
 
 .table .table-drop-before > * {
