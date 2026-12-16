@@ -5,8 +5,8 @@ import { PRACTICE_STATUS_LABELS, type ListItem, type PracticeFields, type Practi
 import type Theme from "../../../../util/Theme";
 import { getProblemUrl, isNumber } from "../../../../util/util";
 import ExternalLink from "../../../common/navigation/ExternalLink";
-import Table, { type TableColumn, type TableReorderOptions } from "../../../common/display/Table";
-import TableReorderHandle from "../../../common/display/table/TableReorderHandle";
+import Table, { type TableColumn, type TableReorderOptions } from "../../../common/table/Table";
+import TableReorderHandle from "../../../common/table/TableReorderHandle";
 import Checkbox from "../../../common/forms/Input/Checkbox";
 import Select from "../../../common/forms/Input/Select";
 import PracticeFieldCell from "./PracticeFieldCell";

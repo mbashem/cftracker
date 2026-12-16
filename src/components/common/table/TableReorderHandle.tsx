@@ -1,16 +1,21 @@
-import { useContext, useEffect, useRef, type Key } from "react";
+import { useCallback, useContext, useEffect, useRef, type Key } from "react";
 import { faGrip } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { isDefined } from "../../../../util/util";
-import Button from "../../buttons/Button";
-import ConfirmCancelButtons from "../../buttons/ConfirmCancelButtons";
-import { TableReorderContext } from "./useTableReorderGesture";
+import { isDefined } from "../../../util/util";
+import Button from "../buttons/Button";
+import ConfirmCancelButtons from "../buttons/ConfirmCancelButtons";
+import { TableDragHandleContext, TableReorderContext } from "./tableReorderContext";
 
 /** Switches between a row's drag grip and confirmation buttons, moving focus with them. */
 export default function TableReorderHandle({ rowKey, label = `Reorder ${String(rowKey)}` }: { rowKey: Key; label?: string }) {
     const controls = useContext(TableReorderContext);
+    const registerHandle = useContext(TableDragHandleContext);
     const confirming = controls?.pendingKey === rowKey;
     const grip = useRef<HTMLButtonElement>(null);
+    const attachGrip = useCallback((element: HTMLButtonElement | null) => {
+        grip.current = element;
+        registerHandle?.(element);
+    }, [registerHandle]);
     const confirmButton = useRef<HTMLButtonElement>(null);
     const wasConfirming = useRef(false);
 
@@ -39,12 +44,8 @@ export default function TableReorderHandle({ rowKey, label = `Reorder ${String(r
     }
     const instructions = controls.disabledReason ?? "Drag to reorder. With the keyboard, press Space, use the arrow keys, then press Space again.";
     return (
-        <Button ref={grip} compact variant="ghost" className="table-reorder-handle px-1"
-            aria-label={label} aria-description={instructions} title={instructions} aria-disabled={isDefined(controls.disabledReason)}
-            onPointerDown={event => controls.onPointerDown(event, rowKey)}
-            onPointerMove={controls.onPointerMove} onPointerUp={controls.onPointerUp}
-            onPointerCancel={controls.onPointerCancel} onLostPointerCapture={controls.onPointerCancel}
-            onKeyDown={event => controls.onKeyDown(event, rowKey)} onBlur={() => controls.onBlur(rowKey)}>
+        <Button ref={attachGrip} compact variant="ghost" className="table-reorder-handle px-1"
+            aria-label={label} aria-description={instructions} title={instructions} aria-disabled={isDefined(controls.disabledReason)}>
             <FontAwesomeIcon icon={faGrip} />
         </Button>
     );

@@ -8,7 +8,7 @@ import useSubmissionsStore from "../../../data/hooks/useSubmissionsStore";
 import { selectProblemSubmissionStatuses } from "../../../data/hooks/problemSubmissionStatuses";
 import useAppNavigation from "../../../hooks/useAppNavigation";
 import type { List, ListItem, ListItemInput, PracticeDifficulty, PracticeFields, PracticeHelp, PracticeStatus } from "../../../types/list";
-import type { TableRowMove } from "../../common/display/Table";
+import type { TableRowMove } from "../../common/table/Table";
 import { myRatingError, parseActiveMinutes, parseLocalSolvedOn, parseMyRating, practiceError } from "./practiceFields";
 
 /** Initializes filters, selection, and pending-write state for one list. */
