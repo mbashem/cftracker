@@ -1,4 +1,5 @@
 import { memo, useMemo, type Ref } from "react";
+import { shallowEqual } from "react-redux";
 import type Problem from "../../../../types/CF/Problem";
 import { PRACTICE_STATUS_LABELS, type ListItem, type PracticeFields, type PracticeStatus } from "../../../../types/list";
 import type Theme from "../../../../util/Theme";
@@ -242,6 +243,7 @@ function ListPracticeTable({
             rows={rows}
             getRowKey={getProblemKey}
             headerOverrides={{ selection: selectionHeader }}
+            isRowEqual={shallowEqual}
             reorder={reorder}
         />
     );
