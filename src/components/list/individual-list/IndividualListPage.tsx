@@ -45,6 +45,7 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
         theme={theme}
         list={list}
         busy={busy || reorderPreviewing}
+        filtersDisabled={reorderPreviewing}
         filters={details.filters}
         onFilterChange={details.changeFilters}
         onAddProblem={details.addProblem}

@@ -6,11 +6,12 @@ interface Props {
     name: string;
     placeholder: string;
     value: string;
+    disabled?: boolean;
     onSearch: (value: string) => void;
     theme: Theme;
 }
 
-export default function SearchField({ label, name, placeholder, value, onSearch, theme }: Props) {
+export default function SearchField({ label, name, placeholder, value, disabled, onSearch, theme }: Props) {
     return (
         <Input
             className={`mr-sm-2 ${theme.bgText}`}
@@ -20,6 +21,7 @@ export default function SearchField({ label, name, placeholder, value, onSearch,
             name={name}
             autoComplete="on"
             value={value}
+            disabled={disabled}
             onValueChange={onSearch}
         />
     );

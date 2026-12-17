@@ -58,7 +58,7 @@ export default function useTableDrag<RowKey extends Key>(
         setIndicator(current => current?.key === key && current.edge === edge ? current : { key, edge, count: drag.group.keys.length });
     }
 
-    /** Updates the marker as the pointer crosses either half of a dnd kit target. */
+    /** Updates the pointer marker even when the pointer crosses the midpoint of the same target row. */
     function onCollision({ collisions }: CollisionEvent, manager: DragDropManager) {
         const { activatorEvent, position } = manager.dragOperation;
         if (!(activatorEvent instanceof PointerEvent)) return;
