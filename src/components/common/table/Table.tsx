@@ -5,7 +5,7 @@ import { SortableKeyboardPlugin } from "@dnd-kit/dom/sortable";
 import { DragDropProvider, DragOverlay } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import type Theme from "../../../util/Theme";
-import { isDefined } from "../../../util/util";
+import { isDefined, isEqual } from "../../../util/util";
 import { TableDragHandleContext, TableReorderContext } from "./tableReorderContext";
 import { getMovingTableRowKeys } from "./tableRowOrder";
 import useTable, { type TableReorderOptions } from "./useTable";
@@ -32,11 +32,10 @@ interface Props<Row, RowKey extends Key> {
     className?: string;
     compact?: boolean;
     headerOverrides?: Readonly<Record<string, ReactNode>>;
-    isRowEqual?: (first: Row, second: Row) => boolean;
     reorder?: TableReorderOptions<RowKey>;
 }
 
-interface RowProps<Row> extends Pick<Props<Row, Key>, "columns" | "isRowEqual"> {
+interface RowProps<Row> extends Pick<Props<Row, Key>, "columns"> {
     row: Row;
     className?: string;
     rowRef?: Ref<HTMLTableRowElement>;
@@ -55,11 +54,11 @@ function TableRow<Row>({ columns, row, className, rowRef }: RowProps<Row>) {
     );
 }
 
-/** Preserves rows whose columns, data, and drop marker are unchanged. */
+/** Reuses the row when its renderers, ref, marker, and data are unchanged. */
 const MemoizedTableRow = memo(TableRow, (previous, next) =>
-    previous.columns === next.columns && previous.isRowEqual === next.isRowEqual
+    previous.columns === next.columns
     && previous.className === next.className && previous.rowRef === next.rowRef
-    && (Object.is(previous.row, next.row) || next.isRowEqual?.(previous.row, next.row) === true),
+    && (Object.is(previous.row, next.row) || isEqual(previous.row, next.row)),
 ) as typeof TableRow;
 
 const SORTABLE_PLUGINS = [SortableKeyboardPlugin];
@@ -99,8 +98,8 @@ function SortableTableRow<Row>({ rowKey, index, selected, disabled, ...props }: 
 
 /** Keeps the moving rows in list order with the grabbed row anchored to the overlay. */
 function TableDragPreview<Row, RowKey extends Key>({
-    rows, keys, leadIndex, selection, columns, isRowEqual, tableClassName, columnGroup, bodyClassName,
-}: Pick<Props<Row, RowKey>, "rows" | "columns" | "isRowEqual"> & {
+    rows, keys, leadIndex, selection, columns, tableClassName, columnGroup, bodyClassName,
+}: Pick<Props<Row, RowKey>, "rows" | "columns"> & {
     keys: readonly RowKey[];
     leadIndex: number;
     selection?: ReadonlySet<RowKey>;
@@ -127,7 +126,7 @@ function TableDragPreview<Row, RowKey extends Key>({
             <table className={`${tableClassName} shadow ${className}`}>
                 {columnGroup}
                 <tbody className={bodyClassName}>
-                    {entries.map(({ key, row }) => <MemoizedTableRow key={key} columns={columns} row={row} isRowEqual={isRowEqual} />)}
+                    {entries.map(({ key, row }) => <MemoizedTableRow key={key} columns={columns} row={row} />)}
                 </tbody>
             </table>
         );
@@ -143,7 +142,7 @@ function TableDragPreview<Row, RowKey extends Key>({
 
 /** Renders the table and the drag overlay for reorderable rows. */
 function Table<Row, RowKey extends Key>({
-    columns, rows, getRowKey, theme, className = "", compact, headerOverrides, isRowEqual, reorder,
+    columns, rows, getRowKey, theme, className = "", compact, headerOverrides, reorder,
 }: Props<Row, RowKey>) {
     const {
         displayRows, keys, selection, previewing, reorderDisabled, reorderControls, indicator, dragEvents,
@@ -172,9 +171,9 @@ function Table<Row, RowKey extends Key>({
                     {displayRows.map((row, index) => (
                         hasReorder ? (
                             <SortableTableRow key={keys[index]} rowKey={keys[index]} index={index} columns={columns} row={row}
-                                isRowEqual={isRowEqual} selected={selection?.has(keys[index]) === true} disabled={reorderDisabled}
+                                selected={selection?.has(keys[index]) === true} disabled={reorderDisabled}
                                 className={indicator?.key === keys[index] ? `table-drop-${indicator.edge}` : undefined} />
-                        ) : <MemoizedTableRow key={keys[index]} columns={columns} row={row} isRowEqual={isRowEqual} />
+                        ) : <MemoizedTableRow key={keys[index]} columns={columns} row={row} />
                     ))}
                 </tbody>
             </table>
@@ -195,7 +194,7 @@ function Table<Row, RowKey extends Key>({
             <DragOverlay dropAnimation={REORDER_ANIMATION}>
                 {source => isSortable(source) && source.index >= 0 && source.index < displayRows.length && (
                     <TableDragPreview key={source.id} rows={displayRows} keys={keys} leadIndex={source.index} selection={selection}
-                        columns={columns} isRowEqual={isRowEqual} tableClassName={tableClassName} columnGroup={columnGroup} bodyClassName={theme.bg} />
+                        columns={columns} tableClassName={tableClassName} columnGroup={columnGroup} bodyClassName={theme.bg} />
                 )}
             </DragOverlay>
         </DragDropProvider>

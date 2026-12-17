@@ -7,7 +7,7 @@ import ConfirmCancelButtons from "../buttons/ConfirmCancelButtons";
 import { TableDragHandleContext, TableReorderContext } from "./tableReorderContext";
 
 /** Switches between a row's drag grip and confirmation buttons, moving focus with them. */
-export default function TableReorderHandle({ rowKey, label = `Reorder ${String(rowKey)}` }: { rowKey: Key; label?: string }) {
+export default function TableReorderHandle({ rowKey }: { rowKey: Key }) {
     const controls = useContext(TableReorderContext);
     const registerHandle = useContext(TableDragHandleContext);
     const confirming = controls?.pendingKey === rowKey;
@@ -36,8 +36,8 @@ export default function TableReorderHandle({ rowKey, label = `Reorder ${String(r
                     onClick: controls.confirmationDisabled ? undefined : controls.confirm,
                 }}
                 cancel={{
-                    label: "Cancel reorder", "aria-disabled": controls.confirmationDisabled,
-                    onClick: controls.confirmationDisabled ? undefined : controls.cancel,
+                    label: "Cancel reorder", "aria-disabled": controls.cancelDisabled,
+                    onClick: controls.cancelDisabled ? undefined : controls.cancel,
                 }}
             />
         );
@@ -45,7 +45,7 @@ export default function TableReorderHandle({ rowKey, label = `Reorder ${String(r
     const instructions = controls.disabledReason ?? "Drag to reorder. With the keyboard, press Space, use the arrow keys, then press Space again.";
     return (
         <Button ref={attachGrip} compact variant="ghost" className="table-reorder-handle px-1"
-            aria-label={label} aria-description={instructions} title={instructions} aria-disabled={isDefined(controls.disabledReason)}>
+            aria-label={`Reorder ${String(rowKey)}`} aria-description={instructions} title={instructions} aria-disabled={isDefined(controls.disabledReason)}>
             <FontAwesomeIcon icon={faGrip} />
         </Button>
     );

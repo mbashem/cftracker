@@ -177,10 +177,15 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         showErrorToast(reason instanceof Error ? reason.message : "Could not update this list.");
     }, [showErrorToast]);
 
-    /** Saves the confirmed group move and reports problems removed concurrently. */
+    /** Saves the confirmed group move and drops concurrently removed problems from the selection. */
     const confirmReorder = useCallback(async (move: TableRowMove<string>) => {
         const { absentProblemIds } = await writeBulk(id => moveListItems(id, move.keys, move.beforeKey));
         if (absentProblemIds.length > 0) {
+            const absent = new Set(absentProblemIds);
+            setDetails(current => ({
+                ...current,
+                selection: new Set([...current.selection].filter(id => !absent.has(id))),
+            }));
             reportError(new Error("Some problems were already removed. The remaining order has been saved."));
         }
     }, [moveListItems, reportError, writeBulk]);

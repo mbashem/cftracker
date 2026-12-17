@@ -6,7 +6,7 @@ import useTableDrag from "./useTableDrag";
 
 export interface TableReorderOptions<RowKey extends Key> {
     selection?: ReadonlySet<RowKey>;
-    /** Blocks reorder controls while preserving a valid preview. */
+    /** Blocks dragging and confirmation while preserving a valid preview. */
     disabledReason?: string;
     rowLabels?: { singular: string; plural: string };
     onPreviewChange?: (previewing: boolean) => void;
@@ -79,8 +79,11 @@ export default function useTable<Row, RowKey extends Key>(
         pendingKey: pendingMove?.leadKey,
         disabledReason,
         confirmationDisabled,
+        cancelDisabled: saving,
         confirm: () => void confirmReorder(),
-        cancel: () => setDraft(undefined),
+        cancel: () => {
+            if (!savingRef.current) setDraft(undefined);
+        },
     } : undefined;
 
     return { displayRows, keys, selection, previewing, reorderDisabled, reorderControls, indicator, dragEvents };

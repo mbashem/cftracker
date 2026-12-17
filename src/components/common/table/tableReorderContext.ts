@@ -4,6 +4,7 @@ export interface ReorderControls {
     pendingKey?: Key;
     disabledReason?: string;
     confirmationDisabled: boolean;
+    cancelDisabled: boolean;
     confirm: () => void;
     cancel: () => void;
 }

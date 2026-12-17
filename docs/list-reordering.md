@@ -13,8 +13,12 @@ sequenceDiagram
 
     User->>Dnd: Grab a row by its grip
     Dnd->>Table: onDragStart snapshots the order and moving rows
-    loop When the target changes
-        Dnd->>Table: onDragOver supplies the target row
+    loop While dragging
+        alt Pointer
+            Dnd->>Table: onCollision supplies the intersected row, if any
+        else Keyboard
+            Dnd->>Table: onDragOver supplies the new target row
+        end
         Table-->>User: Mark and announce the insertion point
     end
     User->>Dnd: Drop
@@ -58,7 +62,8 @@ Dnd kit handles pointer and keyboard input, target detection, scrolling, and ani
 | --- | --- | --- |
 | `onDragStart` | Dnd kit picks up the grip | Snapshots the row keys and the selected group in table order. An unselected grip picks up its own row. |
 | `getDrop` | A target is supplied during drag or drop | Chooses the insertion edge from the pointer's position in the target row or, for keyboard movement, the target's position relative to the lead row. |
-| `onCollision` and `onDragOver` | A pointer intersects a row or the keyboard sensor chooses a target | Update the insertion marker and screen-reader announcement. |
+| `onCollision` | Dnd kit refreshes pointer collisions | Updates the insertion marker and announcement when the pointer crosses a row midpoint, changes rows, or leaves the targets. |
+| `onDragOver` | The keyboard sensor changes the target row | Updates the insertion marker and announcement for the new target. |
 | `sameTableOrder` | While a gesture or draft is active | Compares the sequence of keys. A changed sequence invalidates the move. Updates to cell values alone preserve the draft. |
 | `onDragEnd` | Dnd kit drops or cancels the drag | Clears the marker and checks the target and starting order. It sends a valid move that changes the order to the internal `onPreview` callback. |
 | `onPreview` and `previewTableRowMove` | After a valid drop | `onPreview` stores the move and its starting order in `useTable`. On render, `previewTableRowMove()` inserts the moving rows before `beforeKey`, or at the end when that key is absent. The table renders this draft and reports its active state through `onPreviewChange`, if supplied. |
@@ -67,7 +72,7 @@ The move carries `leadKey` to identify the row that shows the tick and cross, `k
 
 ## Confirming or canceling
 
-The caller can supply a `disabledReason` to block new gestures and pause confirmation controls while keeping any valid preview visible.
+The caller can supply a `disabledReason` to block new gestures and confirmation while keeping any valid preview visible. The user can cancel the preview whenever its save is idle.
 
 - **Cross.** The table's `cancel` callback clears the draft and renders the supplied rows again.
 - **Tick.** The table's `confirmReorder()` calls the supplied `onConfirm(move)` once and pauses duplicate submissions while it runs. The save callback persists the move and supplies the updated rows. If it rejects, the table reports the error through `onError` when provided. When the save settles, the table clears the draft and the handle becomes available again. [Table state](../src/components/common/table/useTable.ts)
