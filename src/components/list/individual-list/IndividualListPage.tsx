@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type Theme from "../../../util/Theme";
 import useToast from "../../../hooks/useToast";
 import Loading from "../../common/display/Loading";
@@ -20,9 +20,9 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
   const details = useIndividualListPage(listId, lists);
   const { list, visible, problemsById, busy, announcement, selection, reorderDisabledReason, confirmReorder, reportError } = details;
   const { showSuccessToast } = useToast();
-  const selectionControl = useRef<HTMLInputElement>(null);
   const [reorderPreviewing, setReorderPreviewing] = useState(false);
   const reorder = useMemo<TableReorderOptions<string>>(() => ({
+    handleColumnId: "selection",
     selection,
     disabledReason: reorderDisabledReason ?? (busy ? "Wait for the current list change to finish." : undefined),
     rowLabels: { singular: "problem", plural: "problems" },
@@ -60,7 +60,6 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
         onCopyDestinationChange={details.changeCopyDestination}
         onCopy={details.copySelected}
         onRemove={details.removeSelected}
-        onRemoved={() => selectionControl.current?.focus()}
         onError={reportError}
       />
       <ListPracticeTable
@@ -70,7 +69,6 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
         theme={theme}
         bulkBusy={details.bulkBusy}
         savingProblemIds={details.savingProblemIds}
-        selectionControl={selectionControl}
         effectiveStatus={details.effectiveStatus}
         onSelectVisible={details.selectVisible}
         onSelectItem={details.selectItem}

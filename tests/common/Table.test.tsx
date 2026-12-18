@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import Table, { type TableColumn } from "../../src/components/common/table/Table";
-import TableReorderHandle from "../../src/components/common/table/TableReorderHandle";
 import Theme from "../../src/util/Theme";
 import { mockTableDragLayout } from "../support/tableDrag";
 
@@ -17,14 +16,14 @@ afterEach(() => {
 test.each(["confirmed", "canceled after a lock"])("a shared-table preview with numeric row keys can be %s", async outcome => {
     const rows = [{ id: 0, name: "Zero" }, { id: 1, name: "One" }, { id: 2, name: "Two" }];
     const columns: TableColumn<(typeof rows)[number]>[] = [
-        { id: "reorder", header: null, renderCell: ({ id }) => <TableReorderHandle rowKey={id} /> },
         { id: "name", header: "Name", rowHeader: true, renderCell: ({ name }) => name },
+        { id: "reorder", header: null, renderCell: (_row, reorderHandle) => reorderHandle },
     ];
     const theme = new Theme();
     const selection = new Set([1, 2]);
     const onSave = vi.fn();
     const tableProps = { rows, columns, getRowKey: (row: (typeof rows)[number]) => row.id, theme };
-    const reorder = { selection, onConfirm: onSave };
+    const reorder = { handleColumnId: "reorder", selection, onConfirm: onSave };
 
     const { rerender } = render(<Table {...tableProps} reorder={reorder} />);
     restoreDragLayout = mockTableDragLayout();

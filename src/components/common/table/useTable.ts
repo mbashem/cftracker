@@ -1,10 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState, type Key } from "react";
 import { isDefined } from "../../../util/util";
-import type { ReorderControls } from "./tableReorderContext";
 import { previewTableRowMove, sameTableOrder, type TableRowMove } from "./tableRowOrder";
 import useTableDrag from "./useTableDrag";
 
 export interface TableReorderOptions<RowKey extends Key> {
+    handleColumnId: string;
     selection?: ReadonlySet<RowKey>;
     /** Blocks dragging and confirmation while preserving a valid preview. */
     disabledReason?: string;
@@ -12,6 +12,13 @@ export interface TableReorderOptions<RowKey extends Key> {
     onPreviewChange?: (previewing: boolean) => void;
     onConfirm: (move: TableRowMove<RowKey>) => void | Promise<void>;
     onError?: (reason: unknown) => void;
+}
+
+export interface ReorderConfirmation {
+    confirmationDisabled: boolean;
+    cancelDisabled: boolean;
+    confirm: () => void;
+    cancel: () => void;
 }
 
 /** Owns the displayed order, reorder availability, and preview and save lifecycle. */
@@ -75,9 +82,7 @@ export default function useTable<Row, RowKey extends Key>(
         }
     }
 
-    const reorderControls: ReorderControls | undefined = hasReorder ? {
-        pendingKey: pendingMove?.leadKey,
-        disabledReason,
+    const confirmation: ReorderConfirmation | undefined = previewing ? {
         confirmationDisabled,
         cancelDisabled: saving,
         confirm: () => void confirmReorder(),
@@ -86,5 +91,5 @@ export default function useTable<Row, RowKey extends Key>(
         },
     } : undefined;
 
-    return { displayRows, keys, selection, previewing, reorderDisabled, reorderControls, indicator, dragEvents };
+    return { displayRows, keys, selection, previewing, reorderDisabled, disabledReason, pendingKey: pendingMove?.leadKey, confirmation, indicator, dragEvents };
 }

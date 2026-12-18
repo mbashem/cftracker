@@ -1,4 +1,4 @@
-import { memo, useState, type Key, type ReactNode, type Ref } from "react";
+import { memo, useMemo, useState, type Key, type ReactNode, type Ref } from "react";
 import { pointerIntersection } from "@dnd-kit/collision";
 import { Accessibility, type Draggable } from "@dnd-kit/dom";
 import { SortableKeyboardPlugin } from "@dnd-kit/dom/sortable";
@@ -6,9 +6,9 @@ import { DragDropProvider, DragOverlay } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import type Theme from "../../../util/Theme";
 import { isDefined } from "../../../util/util";
-import { TableDragHandleContext, TableReorderContext } from "./tableReorderContext";
+import TableReorderHandle from "./TableReorderHandle";
 import { getMovingTableRowKeys } from "./tableRowOrder";
-import useTable, { type TableReorderOptions } from "./useTable";
+import useTable, { type ReorderConfirmation, type TableReorderOptions } from "./useTable";
 import "./TableReorder.css";
 
 export type { TableRowMove } from "./tableRowOrder";
@@ -17,7 +17,8 @@ export type { TableReorderOptions } from "./useTable";
 export interface TableColumn<Row> {
     id: string;
     header: ReactNode;
-    renderCell: (row: Row) => ReactNode;
+    /** One column can place the supplied handle within each reorderable row. */
+    renderCell: (row: Row, reorderHandle?: ReactNode) => ReactNode;
     columnClassName?: string;
     cellClassName?: string;
     headerTitle?: string;
@@ -41,26 +42,58 @@ interface RowProps<Row> extends Pick<Props<Row, Key>, "columns" | "isRowEqual"> 
     row: Row;
     className?: string;
     rowRef?: Ref<HTMLTableRowElement>;
+    reorderColumnIndex?: number;
+    reorderHandle?: ReactNode;
 }
 
+/** Compares the previous and next data for the same row key. */
+function sameRowData<Row>(previous: Pick<RowProps<Row>, "row" | "isRowEqual">, next: Pick<RowProps<Row>, "row" | "isRowEqual">) {
+    return previous.isRowEqual === next.isRowEqual
+        && (Object.is(previous.row, next.row) || next.isRowEqual?.(previous.row, next.row) === true);
+}
+
+/** Renders either a data cell or a row header. */
+function TableCell<Row>({ column, row, reorderHandle }: { column: TableColumn<Row>; row: Row; reorderHandle?: ReactNode }) {
+    const Cell = column.rowHeader ? "th" : "td";
+    return <Cell scope={column.rowHeader ? "row" : undefined} className={column.cellClassName}>{column.renderCell(row, reorderHandle)}</Cell>;
+}
+
+interface DataCellsProps<Row> extends Pick<RowProps<Row>, "columns" | "row" | "isRowEqual"> {
+    start?: number;
+    end?: number;
+}
+
+/** Keeps data cells independent of changes to the reorder handle. */
+function TableDataCells<Row>({ columns, row, start, end }: DataCellsProps<Row>): ReactNode {
+    return columns.slice(start, end).map(column => <TableCell key={column.id} column={column} row={row} />);
+}
+
+const MemoizedTableDataCells = memo(TableDataCells, (previous, next) =>
+    previous.columns === next.columns && previous.start === next.start && previous.end === next.end && sameRowData(previous, next),
+) as typeof TableDataCells;
+
 /** Renders a row with the configured cells and row headers. */
-function TableRow<Row>({ columns, row, className, rowRef }: RowProps<Row>) {
+function TableRow<Row>({ columns, row, className, rowRef, reorderColumnIndex, reorderHandle, isRowEqual }: RowProps<Row>) {
+    const cellProps = { columns, row, isRowEqual };
     return (
         <tr ref={rowRef} className={className}>
-            {columns.map(column => column.rowHeader ? (
-                <th key={column.id} scope="row" className={column.cellClassName}>{column.renderCell(row)}</th>
-            ) : (
-                <td key={column.id} className={column.cellClassName}>{column.renderCell(row)}</td>
-            ))}
+            {!isDefined(reorderColumnIndex) ? <TableDataCells {...cellProps} /> : (
+                <>
+                    {reorderColumnIndex > 0 && <MemoizedTableDataCells {...cellProps} end={reorderColumnIndex} />}
+                    <TableCell column={columns[reorderColumnIndex]} row={row} reorderHandle={reorderHandle} />
+                    <MemoizedTableDataCells {...cellProps} start={reorderColumnIndex + 1} />
+                </>
+            )}
         </tr>
     );
 }
 
-/** Reuses the row when its renderers, ref, marker, and data are unchanged. */
+/** Reuses the row when its renderers, ref, marker, handle, and data are unchanged. */
 const MemoizedTableRow = memo(TableRow, (previous, next) =>
-    previous.columns === next.columns && previous.isRowEqual === next.isRowEqual
+    previous.columns === next.columns
     && previous.className === next.className && previous.rowRef === next.rowRef
-    && (Object.is(previous.row, next.row) || next.isRowEqual?.(previous.row, next.row) === true),
+    && previous.reorderColumnIndex === next.reorderColumnIndex && previous.reorderHandle === next.reorderHandle
+    && sameRowData(previous, next),
 ) as typeof TableRow;
 
 const SORTABLE_PLUGINS = [SortableKeyboardPlugin];
@@ -74,11 +107,13 @@ function acceptsUnselectedRow(source: Pick<Draggable, "data">) {
 }
 
 /** Registers a native row and its grip with dnd kit while keeping React in charge of row order. */
-function SortableTableRow<Row>({ rowKey, index, selected, disabled, ...props }: RowProps<Row> & {
+function SortableTableRow<Row>({ rowKey, index, selected, disabled, disabledReason, confirmation, ...props }: RowProps<Row> & {
     rowKey: Key;
     index: number;
     selected: boolean;
     disabled: boolean;
+    disabledReason?: string;
+    confirmation?: ReorderConfirmation;
 }) {
     const { ref, handleRef } = useSortable({
         id: `${typeof rowKey}:${String(rowKey)}`,
@@ -91,11 +126,10 @@ function SortableTableRow<Row>({ rowKey, index, selected, disabled, ...props }: 
         plugins: SORTABLE_PLUGINS,
         transition: { ...REORDER_ANIMATION, idle: true },
     });
-    return (
-        <TableDragHandleContext.Provider value={handleRef}>
-            <MemoizedTableRow {...props} rowRef={ref} />
-        </TableDragHandleContext.Provider>
-    );
+    const reorderHandle = useMemo(() => (
+        <TableReorderHandle rowKey={rowKey} registerHandle={handleRef} disabledReason={disabledReason} confirmation={confirmation} />
+    ), [rowKey, handleRef, disabledReason, confirmation]);
+    return <MemoizedTableRow {...props} rowRef={ref} reorderHandle={reorderHandle} />;
 }
 
 /** Keeps the moving rows in list order with the grabbed row anchored to the overlay. */
@@ -147,9 +181,11 @@ function Table<Row, RowKey extends Key>({
     columns, rows, getRowKey, theme, className = "", compact, headerOverrides, isRowEqual, reorder,
 }: Props<Row, RowKey>) {
     const {
-        displayRows, keys, selection, previewing, reorderDisabled, reorderControls, indicator, dragEvents,
+        displayRows, keys, selection, previewing, reorderDisabled, disabledReason, pendingKey, confirmation, indicator, dragEvents,
     } = useTable(rows, getRowKey, reorder);
-    const hasReorder = isDefined(reorderControls);
+    const hasReorder = isDefined(reorder);
+    const matchingColumnIndex = hasReorder ? columns.findIndex(column => column.id === reorder.handleColumnId) : undefined;
+    const reorderColumnIndex = matchingColumnIndex === -1 ? undefined : matchingColumnIndex;
     const tableClassName = `table table-bordered m-0 ${theme.table}${compact ? " table-sm" : ""} ${className}`;
     const columnGroup = (
         <colgroup>
@@ -174,6 +210,8 @@ function Table<Row, RowKey extends Key>({
                         hasReorder ? (
                             <SortableTableRow key={keys[index]} rowKey={keys[index]} index={index} columns={columns} row={row}
                                 isRowEqual={isRowEqual} selected={selection?.has(keys[index]) === true} disabled={reorderDisabled}
+                                reorderColumnIndex={reorderColumnIndex} disabledReason={disabledReason}
+                                confirmation={keys[index] === pendingKey ? confirmation : undefined}
                                 className={indicator?.key === keys[index] ? `table-drop-${indicator.edge}` : undefined} />
                         ) : <MemoizedTableRow key={keys[index]} columns={columns} row={row} isRowEqual={isRowEqual} />
                     ))}
@@ -186,13 +224,11 @@ function Table<Row, RowKey extends Key>({
     const rowLabel = indicator?.count === 1 ? reorder?.rowLabels?.singular ?? "row" : reorder?.rowLabels?.plural ?? "rows";
     return (
         <DragDropProvider {...dragEvents} plugins={defaults => defaults.filter(plugin => plugin !== Accessibility)}>
-            <TableReorderContext.Provider value={reorderControls}>
-                <div className="visually-hidden" aria-live="polite">
-                    {indicator && `Move ${indicator.count} ${rowLabel} ${indicator.edge} ${String(indicator.key)}.`}
-                    {previewing && "Previewing a reorder. Confirm or cancel to continue."}
-                </div>
-                {table}
-            </TableReorderContext.Provider>
+            <div className="visually-hidden" aria-live="polite">
+                {indicator && `Move ${indicator.count} ${rowLabel} ${indicator.edge} ${String(indicator.key)}.`}
+                {previewing && "Previewing a reorder. Confirm or cancel to continue."}
+            </div>
+            {table}
             <DragOverlay dropAnimation={REORDER_ANIMATION}>
                 {source => isSortable(source) && source.index >= 0 && source.index < displayRows.length && (
                     <TableDragPreview key={source.id} rows={displayRows} keys={keys} leadIndex={source.index} selection={selection}
