@@ -2,6 +2,7 @@ import { faCopy, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { List } from "../../../../types/list";
 import type Theme from "../../../../util/Theme";
+import { isDefined } from "../../../../util/util";
 import ButtonPopover from "../../../common/buttons/ButtonPopover";
 import ConfirmationDialog from "../../../common/dialogs/ConfirmationDialog";
 import Button from "../../../common/buttons/Button";
@@ -16,12 +17,11 @@ interface Props {
     onCopyDestinationChange: (destination: string) => void;
     onCopy: () => Promise<void>;
     onRemove: () => Promise<void>;
-    onRemoved: () => void;
     onError: (error: unknown) => void;
 }
 
 export default function ListSelectionActions({
-    count, copyLists, theme, busy, copyDestination, onCopyDestinationChange, onCopy, onRemove, onRemoved, onError,
+    count, copyLists, theme, busy, copyDestination, onCopyDestinationChange, onCopy, onRemove, onError,
 }: Props) {
     if (count === 0) return null;
 
@@ -40,11 +40,14 @@ export default function ListSelectionActions({
                     />
                     <ButtonPopover label="Copy selected" theme={theme}>
                         <span className="d-inline-flex">
+                            {/* Keep the copy trigger focusable while the request runs. */}
                             <Button
                                 variant="outline"
                                 aria-label="Copy selected"
-                                disabled={busy || copyDestination === undefined}
-                                onClick={() => void onCopy().catch(onError)}
+                                aria-disabled={busy || undefined}
+                                className={busy ? "disabled" : undefined}
+                                disabled={!isDefined(copyDestination)}
+                                onClick={busy ? undefined : () => void onCopy().catch(onError)}
                             >
                                 <FontAwesomeIcon icon={faCopy} />
                             </Button>
@@ -63,7 +66,6 @@ export default function ListSelectionActions({
                 confirmLabel="Confirm removal"
                 confirmDisabled={busy}
                 onConfirm={onRemove}
-                onConfirmed={onRemoved}
                 onError={onError}
             />
         </div>

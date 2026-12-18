@@ -42,14 +42,14 @@ sequenceDiagram
 
 ## Shared table setup
 
-The table receives `rows` in their saved order and a `getRowKey` function that gives each row a stable identity. A column renders `TableReorderHandle` with the corresponding key. The optional `reorder` configuration supplies the current selection and defines what to do on confirmation. [Shared table](../src/components/common/table/Table.tsx) · [Table state](../src/components/common/table/useTable.ts) · [Row handle](../src/components/common/table/TableReorderHandle.tsx)
+The table receives `rows` in their saved order and a `getRowKey` function that gives each row a stable identity. The optional `reorder` configuration names the handle column with `handleColumnId`, supplies the current selection, and defines what to do on confirmation. The handle column places the control it receives as the second argument to `renderCell`. [Shared table](../src/components/common/table/Table.tsx) · [Table state](../src/components/common/table/useTable.ts) · [Row handle](../src/components/common/table/TableReorderHandle.tsx)
 
 | Function or callback | When it runs | What it does |
 | --- | --- | --- |
 | `Table` | On render | Renders the rows, reorder controls, and drag overlay from `useTable`. |
 | `useTable` | As the table renders | Owns the displayed order, reorder draft, and save lifecycle. It passes the displayed keys, selection, and drag availability to `useTableDrag`. |
 | `useTableDrag` | As `useTable` runs | Turns dnd kit events into an insertion marker and a proposed move. |
-| `SortableTableRow` | In a reorderable table | Registers a row and its grip with dnd kit. When the user drags a selected row, the other selected rows are excluded as drop targets. |
+| `SortableTableRow` | In a reorderable table | Registers the row with dnd kit and passes the grip ref to `TableReorderHandle`. It passes confirmation controls only for the lead row. When the user drags a selected row, the other selected rows are excluded as drop targets. |
 | `TableRow` and `MemoizedTableRow` | On row render | Render cells and the drop marker. Memoization lets unaffected rows skip rendering as the marker moves. |
 | `TableReorderHandle` | In a row's configured cell | Registers the grip as the drag activator. When its row leads a pending move, it renders `ConfirmCancelButtons` and focuses the tick. It returns focus to the grip when the preview closes. |
 | `ConfirmCancelButtons` | The lead row shows a pending move | Renders the labeled tick and cross and connects them to the table's `confirm` and `cancel` callbacks. |

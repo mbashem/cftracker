@@ -1,4 +1,4 @@
-import { memo, useMemo, type Ref } from "react";
+import { memo, useMemo } from "react";
 import { shallowEqual } from "react-redux";
 import type Problem from "../../../../types/CF/Problem";
 import { PRACTICE_STATUS_LABELS, type ListItem, type PracticeFields, type PracticeStatus } from "../../../../types/list";
@@ -6,7 +6,6 @@ import type Theme from "../../../../util/Theme";
 import { getProblemUrl, isNumber } from "../../../../util/util";
 import ExternalLink from "../../../common/navigation/ExternalLink";
 import Table, { type TableColumn, type TableReorderOptions } from "../../../common/table/Table";
-import TableReorderHandle from "../../../common/table/TableReorderHandle";
 import Checkbox from "../../../common/forms/Input/Checkbox";
 import Select from "../../../common/forms/Input/Select";
 import PracticeFieldCell from "./PracticeFieldCell";
@@ -20,7 +19,6 @@ interface Props {
     theme: Theme;
     bulkBusy: boolean;
     savingProblemIds: ReadonlySet<string>;
-    selectionControl: Ref<HTMLInputElement>;
     effectiveStatus: (item: ListItem) => PracticeStatus | undefined;
     onSelectVisible: () => void;
     onSelectItem: (problemId: string, checked: boolean) => void;
@@ -53,7 +51,7 @@ const HELP_BACKGROUND = {
 
 /** Renders practice records with inline editing, selection, and shared reorder controls. */
 function ListPracticeTable({
-    items, selection, problemsById, theme, bulkBusy, savingProblemIds, selectionControl, effectiveStatus,
+    items, selection, problemsById, theme, bulkBusy, savingProblemIds, effectiveStatus,
     onSelectVisible, onSelectItem, onSave, onSaveRating, onError, reorderPreviewing, reorder,
 }: Props) {
     const columns = useMemo<TableColumn<PracticeRow>[]>(() => [
@@ -61,9 +59,9 @@ function ListPracticeTable({
             id: "selection",
             columnClassName: "practice-column-selection",
             header: null,
-            renderCell: ({ item: { problemId }, selected, selectionLocked }) => (
+            renderCell: ({ item: { problemId }, selected, selectionLocked }, reorderHandle) => (
                 <div className="d-flex flex-column align-items-center gap-1">
-                    <TableReorderHandle rowKey={problemId} />
+                    {reorderHandle}
                     <Checkbox
                         className="m-0"
                         aria-label={`Select ${problemId}`}
@@ -223,7 +221,6 @@ function ListPracticeTable({
     const selectionHeader = (
         <div className="d-flex justify-content-center">
             <Checkbox
-                ref={selectionControl}
                 className="m-0"
                 aria-label={selectionLabel}
                 title={selectionLabel}
