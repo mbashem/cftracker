@@ -156,10 +156,11 @@ export const listApi = createApi({
 				try {
 					const { data: { order, absentProblemIds } } = await queryFulfilled;
 					const positions = new Map(order.map(item => [item.problemId, item.position]));
-					const missingProblemIds = new Set(absentProblemIds);
 					dispatch(listApi.util.updateQueryData("getList", listId, list => {
-						// Only the selected IDs the server reports absent are removed from the cache.
-						list.items = list.items.filter(item => !missingProblemIds.has(item.problemId));
+						if (absentProblemIds.length > 0) {
+							const missingProblemIds = new Set(absentProblemIds);
+							list.items = list.items.filter(item => !missingProblemIds.has(item.problemId));
+						}
 						// An ordinary move returns positions for the moved rows. Other positions stay as cached.
 						for (const item of list.items) {
 							const position = positions.get(item.problemId);
