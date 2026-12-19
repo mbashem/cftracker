@@ -85,6 +85,11 @@ src/types/                 Codeforces and app domain types
 scripts/                   Data refresh scripts
 ```
 
+## Testing disclosure
+
+> [!IMPORTANT]
+> **Most automated tests were generated with AI because of time constraints.** Many of these tests have had limited human review for correctness and coverage.
+
 ## Contributing
 
 Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.

@@ -14,13 +14,14 @@ interface Props {
     theme: Theme;
     list: ListWithItem;
     busy: boolean;
+    filtersDisabled: boolean;
     filters: ListDetails["filters"];
     onFilterChange: ListDetails["changeFilters"];
     onAddProblem: () => void;
     onImport: ListCsvImporter;
 }
 
-export default function ListToolbar({ theme, list, busy, filters, onFilterChange, onAddProblem, onImport }: Props) {
+export default function ListToolbar({ theme, list, busy, filtersDisabled, filters, onFilterChange, onAddProblem, onImport }: Props) {
     return (
         <div className="d-flex flex-wrap align-items-end gap-2 mb-3" role="group" aria-label="List toolbar">
             <div className="flex-grow-1">
@@ -29,18 +30,19 @@ export default function ListToolbar({ theme, list, busy, filters, onFilterChange
                     name="list-search"
                     placeholder="Problem Name or Id"
                     value={filters.search}
+                    disabled={filtersDisabled}
                     theme={theme}
                     onSearch={search => onFilterChange({ search })}
                 />
             </div>
             <label>
                 Filter by status
-                <Select value={filters.status} onValueChange={status => onFilterChange({ status })}
+                <Select value={filters.status} disabled={filtersDisabled} onValueChange={status => onFilterChange({ status })}
                     options={[["", "All statuses"], ["unset", "Unset"], ...STATUS_OPTIONS]} />
             </label>
             <label>
                 Filter by help
-                <Select value={filters.help} onValueChange={help => onFilterChange({ help })}
+                <Select value={filters.help} disabled={filtersDisabled} onValueChange={help => onFilterChange({ help })}
                     options={[["", "All help levels"], ["unset", "N/A"], ...HELP_OPTIONS]} />
             </label>
             <Button theme={theme} onClick={onAddProblem}>

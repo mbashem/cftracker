@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { ListItem } from "../../../../types/list";
 import type Theme from "../../../../util/Theme";
-import Table, { type TableColumn } from "../../../common/display/Table";
+import Table, { type TableColumn } from "../../../common/table/Table";
 import Select from "../../../common/forms/Input/Select";
 import Pagination from "../../../common/navigation/Pagination";
 import { LIST_CAPACITY } from "../practiceFields";
