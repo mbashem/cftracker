@@ -1,5 +1,6 @@
-import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faCalendarDays } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import Button from "../common/buttons/Button";
 import Card from "../common/cards/Card";
 import Filter from "../common/forms/Filter";
 import Loading from "../common/display/Loading";
@@ -48,6 +49,7 @@ function ProblemPage() {
     setTags,
     setRandomProblem,
     sortList,
+    goToSelectedList,
     addProblemToList,
     deleteProblemFromList,
   } = useProblemPage();
@@ -99,9 +101,15 @@ function ProblemPage() {
 
         <div className={"container p-0 pt-3 pb-3 " + theme.bg}>
           {list && (
-            <p className="mb-2" role="status" aria-label="Selected list">
-              Adding problems to <strong className="text-break">{list.name}</strong>
-            </p>
+            <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <p className="mb-0" role="status" aria-label="Selected list">
+                Adding problems to <strong className="text-break">{list.name}</strong>
+              </p>
+              <Button theme={theme} compact onClick={goToSelectedList}>
+                <FontAwesomeIcon icon={faArrowLeft} className="me-1" aria-hidden="true" />
+                Back to list
+              </Button>
+            </div>
           )}
           <div className={"h-100 text-center pb-3 " + theme.bg}>
             {state.problemList.loading ? (

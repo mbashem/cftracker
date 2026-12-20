@@ -17,6 +17,7 @@ import { formatDateInputValue } from "../../util/time";
 import {
 	clampNumber,
 	getRandomInteger,
+	isDefined,
 	isNumber,
 } from "../../util/util";
 import { validators } from "../../util/validators";
@@ -301,6 +302,11 @@ function useProblemPage() {
 
 	const hasCurrentList = session !== undefined && loadedSession === session && list?.id === listId;
 
+	/** Opens the list currently accepting problems. */
+	function goToSelectedList() {
+		if (hasCurrentList && isDefined(list)) navigateTo(Path.Lists, { [SearchKeys.ListId]: list.id });
+	}
+
 	async function addProblemToList(problemId: string) {
 		if (!hasCurrentList) return;
 		if (listId === undefined) throw new Error("ListId is undefined");
@@ -377,6 +383,7 @@ function useProblemPage() {
 		setTags,
 		setRandomProblem: updateRandomProblem,
 		sortList,
+		goToSelectedList,
 		addProblemToList,
 		deleteProblemFromList,
 	};
