@@ -33,3 +33,8 @@ Use four spaces per indentation level in new TypeScript files, including TSX and
 ## Reuse Existing Utilities
 
 - Use existing helpers from `src/util` and related modules whenever they match the behavior you need. For presence checks, use `isDefined` or `!isDefined` from `src/util/util.ts` so values such as `false`, `0`, and empty strings still count as present.
+
+## Use Typed Errors
+
+- Return a discriminated `Result<T>` for expected failures at new or changed service boundaries. Use `AppError` with a stable code, a user-facing message, and an explicit retryable flag. Branch on the code when callers need different recovery behavior.
+- When preserving an existing exception or promise-rejection contract, throw an `AppError`. Narrow unknown errors at external boundaries and log diagnostic details there. The caller owns user notifications.
