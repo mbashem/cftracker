@@ -56,7 +56,7 @@ The table receives `rows` in their saved order and a `getRowKey` function that g
 
 ## Dragging and previewing
 
-Dnd kit handles pointer and keyboard input, target detection, scrolling, and animation. Its drag overlay shows non-interactive copies of the moving rows in list order, anchored at the grabbed row. The table marks the proposed insertion point. React applies the group order after the drop. Dnd kit animates the overlay toward the lead row and transitions the rows into their new positions. Both animations honor reduced-motion preferences. [Drag adapter](../src/components/common/table/useTableDrag.ts)
+Dnd kit handles pointer and keyboard input, target detection, scrolling, and animation. Its drag overlay shows non-interactive copies of the moving rows in list order, anchored at the grabbed row. The table marks the proposed insertion point and announces pickup, insertion, cancellation, and drops that leave the order unchanged. React applies the group order after the drop. Dnd kit animates the overlay toward the lead row and transitions the rows into their new positions. Both animations honor reduced-motion preferences. [Drag adapter](../src/components/common/table/useTableDrag.ts)
 
 | Function or callback | When it runs | What it does |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ Dnd kit handles pointer and keyboard input, target detection, scrolling, and ani
 | `onDragEnd` | Dnd kit drops or cancels the drag | Clears the marker and checks the target and starting order. It sends a valid move that changes the order to the internal `onPreview` callback. |
 | `onPreview` and `previewTableRowMove` | After a valid drop | `onPreview` stores the move and its starting order in `useTable`. On render, `previewTableRowMove()` inserts the moving rows before `beforeKey`, or at the end when that key is absent. The table renders this draft and reports its active state through `onPreviewChange`, if supplied. |
 
-The move carries `leadKey` to identify the row that shows the tick and cross, `keys` for the moving group in order, and optional `beforeKey` for the first row after that group. [Order calculation](../src/components/common/table/tableRowOrder.ts) · [Shared table](../src/components/common/table/Table.tsx)
+The move carries `leadKey` to identify the row that shows the tick and cross, `keys` for the moving group in order, and optional `beforeKey` for the first row after the group. For an after-drop, `onDragEnd` takes that key from the next non-moving row in the loaded order. [Order calculation](../src/components/common/table/tableRowOrder.ts) · [Drag adapter](../src/components/common/table/useTableDrag.ts)
 
 ## Confirming or canceling
 
@@ -79,12 +79,12 @@ The caller can supply a `disabledReason` to block new gestures and confirmation 
 
 ## List persistence
 
-- In Lists, `onConfirm` saves through `POST /api/v1/lists/:listId/items/move`. The backend locks the owned list in a transaction, assigns sparse positions around the destination, and rebalances the list when more space is needed.
-- The response contains positions for the moved rows, or the entire list when `rebalanced` is true. A missing destination returns `409`. If selected problems were removed meanwhile, the server reports their IDs and moves the remaining problems. [List operations](../backend/LIST_OPERATIONS.md)
+- In Lists, `onConfirm` sends the preview's `beforeKey` as `before_problem_id` through `POST /api/v1/lists/:listId/items/move`. If there is no next row, the request omits the field to append. The backend locks the owned list during the move, assigns sparse positions, and rebalances when needed.
+- The response contains positions for the moved rows, or the entire list when `rebalanced` is true. A missing destination returns `409` and requires a new destination. Lists refetches after a failed write to reconcile the order before the user tries again. If selected problems were removed meanwhile, the server reports their IDs. Lists reports whether some or all of the selection was absent, and announces a confirmed save with a status toast. [List operations](../backend/LIST_OPERATIONS.md)
 
 ## Example
 
-Given `[A, B, C, D, E]`, select `B` and `D` and drop the group before `A`. The table previews `[B, D, A, C, E]`. Confirm sends the following request body. Omitting `before_problem_id` moves the group to the end.
+Given `[A, B, C, D, E]`, select `B` and `D` and drop the group before `A`. The table previews `[B, D, A, C, E]`. Confirm sends the following request body. Dropping at the end of the loaded list omits `before_problem_id`.
 
 ```json
 {

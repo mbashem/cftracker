@@ -75,6 +75,7 @@ function useListApi() {
 		} catch (error) {
 			console.error(`Failed to move items in list ${listId}.`, error);
 			const message = backendErrorMessage(error, "Failed to move list items.");
+			// The list refetch reconciles uncertain writes. A stale anchor requires a new move.
 			return { ok: false, error: new AppError("LIST_MOVE_FAILED", message, false) };
 		}
 		try {

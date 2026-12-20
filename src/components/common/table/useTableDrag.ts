@@ -8,17 +8,18 @@ interface TableDrag<RowKey extends Key> {
     manager: DragDropManager;
     order: readonly RowKey[];
     sourceIndex: number;
-    group: Omit<TableRowMove<RowKey>, "beforeKey">;
+    group: Pick<TableRowMove<RowKey>, "leadKey" | "keys">;
     moving: ReadonlySet<RowKey>;
 }
 
 /** Adapts dnd kit targets to one staged move for the selected rows. */
 export default function useTableDrag<RowKey extends Key>(
     keys: readonly RowKey[], selection: ReadonlySet<RowKey> | undefined, disabled: boolean,
-    onPreview: (move: TableRowMove<RowKey>) => void,
+    onPreview: (move: TableRowMove<RowKey>) => void, rowLabels?: { singular: string; plural: string },
 ) {
     const active = useRef<TableDrag<RowKey> | undefined>(undefined);
     const [indicator, setIndicator] = useState<{ key: RowKey; edge: "before" | "after"; count: number }>();
+    const [dragAnnouncement, setDragAnnouncement] = useState<string>();
 
     useLayoutEffect(() => {
         const drag = active.current;
@@ -34,6 +35,9 @@ export default function useTableDrag<RowKey extends Key>(
         if (!isDefined(leadKey)) return;
         const moving = getMovingTableRowKeys(keys, leadKey, selection);
         active.current = { manager, order: keys, sourceIndex: source.index, group: { leadKey, keys: moving }, moving: new Set(moving) };
+        setDragAnnouncement(moving.length === 1
+            ? `Picked up ${rowLabels?.singular ?? "row"} ${String(leadKey)}.`
+            : `Picked up ${moving.length} ${rowLabels?.plural ?? "rows"}.`);
     }
 
     /** Uses the pointer half of a row or the keyboard direction to choose its insertion edge. */
@@ -55,6 +59,7 @@ export default function useTableDrag<RowKey extends Key>(
             return;
         }
         const { key, edge } = drop;
+        setDragAnnouncement(undefined);
         setIndicator(current => current?.key === key && current.edge === edge ? current : { key, edge, count: drag.group.keys.length });
     }
 
@@ -76,16 +81,28 @@ export default function useTableDrag<RowKey extends Key>(
         const drag = active.current;
         active.current = undefined;
         setIndicator(undefined);
-        if (canceled || disabled || !isDefined(drag) || !sameTableOrder(drag.order, keys, key => key)) return;
+        if (!isDefined(drag)) return;
+        if (canceled || disabled || !sameTableOrder(drag.order, keys, key => key)) {
+            setDragAnnouncement("Reorder canceled.");
+            return;
+        }
         const pointer = nativeEvent instanceof PointerEvent ? { x: nativeEvent.clientX, y: nativeEvent.clientY } : undefined;
-        if (isDefined(pointer) && !target?.shape?.containsPoint(pointer)) return;
         const pointerY = activatorEvent instanceof PointerEvent ? pointer?.y ?? position.current.y : undefined;
-        const drop = getDrop(drag, target, pointerY);
-        if (!isDefined(drop)) return;
+        const drop = !isDefined(pointer) || target?.shape?.containsPoint(pointer) ? getDrop(drag, target, pointerY) : undefined;
+        if (!isDefined(drop)) {
+            setDragAnnouncement("No valid drop target. Order unchanged.");
+            return;
+        }
+        // The next row outside the moving group represents an after-drop in the loaded order.
         const beforeKey = drop.edge === "before" ? drop.key : drag.order.slice(drop.index + 1).find(key => !drag.moving.has(key));
         const move = { ...drag.group, beforeKey };
-        if (previewTableRowMove(keys, key => key, move) !== keys) onPreview(move);
+        if (previewTableRowMove(keys, key => key, move) === keys) {
+            setDragAnnouncement("Order unchanged.");
+            return;
+        }
+        setDragAnnouncement(undefined);
+        onPreview(move);
     }
 
-    return { indicator, onDragStart, onCollision, onDragOver, onDragEnd };
+    return { indicator, dragAnnouncement, setDragAnnouncement, onDragStart, onCollision, onDragOver, onDragEnd };
 }

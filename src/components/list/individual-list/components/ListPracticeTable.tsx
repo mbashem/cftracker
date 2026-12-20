@@ -26,7 +26,7 @@ interface Props {
     onSaveRating: (problemId: string, value: string) => Promise<void>;
     onError: (error: unknown) => void;
     reorderPreviewing: boolean;
-    reorder: TableReorderOptions<string>;
+    reorder: Omit<TableReorderOptions<string>, "selection" | "handleColumnId">;
 }
 
 interface PracticeRow {
@@ -40,6 +40,7 @@ interface PracticeRow {
 
 /** Identifies a row by problem ID across edits and reorders. */
 const getProblemKey = ({ item }: PracticeRow) => item.problemId;
+const SELECTION_COLUMN_ID = "selection";
 
 const HELP_BACKGROUND = {
     "": undefined,
@@ -56,7 +57,7 @@ function ListPracticeTable({
 }: Props) {
     const columns = useMemo<TableColumn<PracticeRow>[]>(() => [
         {
-            id: "selection",
+            id: SELECTION_COLUMN_ID,
             columnClassName: "practice-column-selection",
             header: null,
             renderCell: ({ item: { problemId }, selected, selectionLocked }, reorderHandle) => (
@@ -218,6 +219,7 @@ function ListPracticeTable({
     const anySelected = rows.some(row => row.selected);
     const allSelected = anySelected && rows.every(row => row.selected);
     const selectionLabel = anySelected ? "Deselect visible problems" : "Select visible problems";
+    const tableReorder = useMemo(() => ({ ...reorder, selection, handleColumnId: SELECTION_COLUMN_ID }), [reorder, selection]);
     const selectionHeader = (
         <div className="d-flex justify-content-center">
             <Checkbox
@@ -239,9 +241,9 @@ function ListPracticeTable({
             columns={columns}
             rows={rows}
             getRowKey={getProblemKey}
-            headerOverrides={{ selection: selectionHeader }}
+            headerOverrides={{ [SELECTION_COLUMN_ID]: selectionHeader }}
             isRowEqual={shallowEqual}
-            reorder={reorder}
+            reorder={tableReorder}
         />
     );
 }
