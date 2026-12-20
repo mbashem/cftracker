@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import useToast from "../../../hooks/useToast";
 import { EMPTY_ARRAY, SearchKeys } from "../../../util/constants";
+import { isDefined } from "../../../util/util";
 import { Path } from "../../../util/route/path";
 import useListApi from "../../../data/hooks/useListApi";
 import useProblemsStore from "../../../data/hooks/useProblemsStore";
@@ -8,6 +9,7 @@ import useSubmissionsStore from "../../../data/hooks/useSubmissionsStore";
 import { selectProblemSubmissionStatuses } from "../../../data/hooks/problemSubmissionStatuses";
 import useAppNavigation from "../../../hooks/useAppNavigation";
 import type { List, ListItem, ListItemInput, PracticeDifficulty, PracticeFields, PracticeHelp, PracticeStatus } from "../../../types/list";
+import { AppError } from "../../../types/result";
 import type { TableRowMove } from "../../common/table/Table";
 import { myRatingError, parseActiveMinutes, parseLocalSolvedOn, parseMyRating, practiceError } from "./practiceFields";
 
@@ -98,7 +100,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
     /** Runs one bulk action at a time and blocks row writes until it finishes. */
     const writeBulk = useCallback(async <T>(action: (activeId: number) => Promise<T>): Promise<T> => {
         if (isFetching || pendingBulkWrite.current || pendingProblemWrites.current.size > 0) {
-            throw new Error("Wait for the current list change to finish.");
+            throw new AppError("LIST_BUSY", "Wait for the current list change to finish.", true);
         }
         pendingBulkWrite.current = true;
         setDetails(current => ({ ...current, bulkBusy: true, announcement: "" }));
@@ -179,16 +181,22 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
 
     /** Saves the confirmed group move and drops concurrently removed problems from the selection. */
     const confirmReorder = useCallback(async (move: TableRowMove<string>) => {
-        const { absentProblemIds } = await writeBulk(id => moveListItems(id, move.keys, move.beforeKey));
+        const result = await writeBulk(id => moveListItems(id, move.keys, move.beforeKey));
+        if (!result.ok) {
+            reportError(result.error);
+            return;
+        }
+        const { absentProblemIds, listApiCacheUpdateError } = result.value;
+        if (isDefined(listApiCacheUpdateError)) showErrorToast(listApiCacheUpdateError.message, 3000);
         if (absentProblemIds.length > 0) {
             const absent = new Set(absentProblemIds);
             setDetails(current => ({
                 ...current,
                 selection: new Set([...current.selection].filter(id => !absent.has(id))),
             }));
-            reportError(new Error("Some problems were already removed. The remaining order has been saved."));
+            showErrorToast("Some problems were already removed. The remaining order has been saved.");
         }
-    }, [moveListItems, reportError, writeBulk]);
+    }, [moveListItems, reportError, showErrorToast, writeBulk]);
 
     /** Appends imported practice records through the bulk add API. */
     function importItems(items: ListItemInput[]) {

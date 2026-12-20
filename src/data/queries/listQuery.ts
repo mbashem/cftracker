@@ -151,27 +151,6 @@ export const listApi = createApi({
 				...readOrder(response),
 				absentProblemIds: response.absent_problem_ids ?? [],
 			}),
-			/** Merges confirmed positions and removes absent rows while the list refetches. */
-			async onQueryStarted({ listId }, { dispatch, queryFulfilled }) {
-				try {
-					const { data: { order, absentProblemIds } } = await queryFulfilled;
-					const positions = new Map(order.map(item => [item.problemId, item.position]));
-					dispatch(listApi.util.updateQueryData("getList", listId, list => {
-						if (absentProblemIds.length > 0) {
-							const missingProblemIds = new Set(absentProblemIds);
-							list.items = list.items.filter(item => !missingProblemIds.has(item.problemId));
-						}
-						// An ordinary move returns positions for the moved rows. Other positions stay as cached.
-						for (const item of list.items) {
-							const position = positions.get(item.problemId);
-							if (position !== undefined) item.position = position;
-						}
-						list.items.sort(compareListItems);
-					}, false));
-				} catch {
-					// Failed moves leave the order unchanged until the list is refetched.
-				}
-			},
 			invalidatesTags: (_result, _error, arg) => IndividualPostTag(arg.listId),
 		}),
 		deleteFromList: builder.mutation<ListRemoveResult, { listId: number; problemIds: string[] }>({
@@ -189,6 +168,23 @@ export const listApi = createApi({
 		}),
 	}),
 });
+
+/** Builds a cache patch from the moved positions and any selected rows absent on the server. */
+export function updateCachedListOrder(listId: number, { order, absentProblemIds }: ListMoveResult) {
+	const positions = new Map(order.map(item => [item.problemId, item.position]));
+	return listApi.util.updateQueryData("getList", listId, list => {
+		if (absentProblemIds.length > 0) {
+			const missingProblemIds = new Set(absentProblemIds);
+			list.items = list.items.filter(item => !missingProblemIds.has(item.problemId));
+		}
+		// An ordinary move returns positions for the moved rows. Other positions stay as cached.
+		for (const item of list.items) {
+			const position = positions.get(item.problemId);
+			if (position !== undefined) item.position = position;
+		}
+		list.items.sort(compareListItems);
+	}, false);
+}
 
 /** Builds a cache patch for the supplied fields on one saved row. */
 export function updateCachedListItem(

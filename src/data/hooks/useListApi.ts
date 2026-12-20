@@ -1,12 +1,15 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import { useCallback } from "react";
-import { listApi } from "../queries/listQuery";
+import { listApi, updateCachedListOrder } from "../queries/listQuery";
 import { backendErrorMessage } from "../queries/baseQuery";
 import useUser from "../../hooks/useUser";
-import type { ListItemInput, PracticeFields } from "../../types/list";
+import type { ListItemInput, ListMoveResult, PracticeFields } from "../../types/list";
+import { AppError, type Result } from "../../types/result";
+import { useAppDispatch } from "../store";
 
 function useListApi() {
 	const { user } = useUser();
+	const dispatch = useAppDispatch();
 	const [createListMutation] = listApi.useCreateListMutation();
 	const [addProblemToListMutation] = listApi.useAddToListMutation();
 	const [deleteListMutation] = listApi.useDeleteListMutation();
@@ -59,14 +62,32 @@ function useListApi() {
 		}
 	}, [updateListItemMutation]);
 
-	/** Saves the selected problems before the anchor or at the end of the list. */
-	const moveListItems = useCallback(async (listId: number, problemIds: string[], beforeProblemId?: string) => {
+	/** Saves the move and reports any Lists API cache update error alongside the server result. */
+	const moveListItems = useCallback(async (
+		listId: number, problemIds: string[], beforeProblemId?: string,
+	): Promise<Result<
+		ListMoveResult & { listApiCacheUpdateError?: AppError<"LIST_API_CACHE_UPDATE_FAILED"> },
+		"LIST_MOVE_FAILED"
+	>> => {
+		let result: ListMoveResult;
 		try {
-			return await moveListItemsMutation({ listId, problemIds, beforeProblemId }).unwrap();
+			result = await moveListItemsMutation({ listId, problemIds, beforeProblemId }).unwrap();
 		} catch (error) {
-			throw new Error(backendErrorMessage(error, "Failed to move list items."));
+			console.error(`Failed to move items in list ${listId}.`, error);
+			const message = backendErrorMessage(error, "Failed to move list items.");
+			return { ok: false, error: new AppError("LIST_MOVE_FAILED", message, false) };
 		}
-	}, [moveListItemsMutation]);
+		try {
+			dispatch(updateCachedListOrder(listId, result));
+		} catch (error) {
+			console.error(`Failed to update the Lists API cache for list ${listId}.`, error);
+			const listApiCacheUpdateError = new AppError(
+				"LIST_API_CACHE_UPDATE_FAILED", "Order saved, but the displayed order could not be updated.", false,
+			);
+			return { ok: true, value: { ...result, listApiCacheUpdateError } };
+		}
+		return { ok: true, value: result };
+	}, [dispatch, moveListItemsMutation]);
 
 	/** Remove one or more problems through the sole bulk-remove contract. */
  async function removeProblemsFromList(listId: number, problemIds: string[]) {
