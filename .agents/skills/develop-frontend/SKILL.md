@@ -37,4 +37,5 @@ Use four spaces per indentation level in new TypeScript files, including TSX and
 ## Use Typed Errors
 
 - Return a discriminated `Result<T>` for expected failures at new or changed service boundaries. Use `AppError` with a stable code, a user-facing message, and an explicit retryable flag. Branch on the code when callers need different recovery behavior.
+- Set `retryable` only when the caller can safely repeat the same request. Reconcile an uncertain write with authoritative data before offering another attempt. Conflicts that require a new destination or input are not retryable as-is.
 - When preserving an existing exception or promise-rejection contract, throw an `AppError`. Narrow unknown errors at external boundaries and log diagnostic details there. The caller owns user notifications.

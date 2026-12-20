@@ -36,7 +36,7 @@ const practiceFieldPatch = {
 
 /** Loads one list and coordinates its filters, selection, and writes. */
 export default function useIndividualListPage(listId: number, lists: readonly List[]) {
-    const { showErrorToast } = useToast();
+    const { showErrorToast, showSuccessToast } = useToast();
     const { navigateTo } = useAppNavigation();
     const { useGetListQuery, updateListItem, removeProblemsFromList, getListWithItems, addListItems, moveListItems } = useListApi();
     const { data: list, isLoading, isFetching = false, error } = useGetListQuery(listId);
@@ -87,7 +87,6 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         }));
     }, [visible]);
 
-    /** Adds or removes one problem from the selection. */
     const selectItem = useCallback((problemId: string, checked: boolean) => {
         setDetails(current => {
             const next = new Set(current.selection);
@@ -156,7 +155,6 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         });
     }
 
-    /** Validates and saves one practice field in the active list. */
     const savePracticeField = useCallback(async (problemId: string, field: keyof PracticeFields, value: string) => {
         const patch = practiceFieldPatch[field](value);
         const invalid = practiceError(patch);
@@ -165,7 +163,6 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         setDetails(current => ({ ...current, announcement: `Saved practice details for ${problemId}.` }));
     }, [listId, updateListItem, writeProblem]);
 
-    /** Validates and saves a personal rating shared across lists. */
     const saveMyRating = useCallback(async (problemId: string, value: string) => {
         const rating = parseMyRating(value);
         const invalid = myRatingError(rating);
@@ -174,7 +171,6 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
         setDetails(current => ({ ...current, announcement: `Saved My rating for ${problemId}.` }));
     }, [setProblemRating, writeProblem]);
 
-    /** Shows an error message or a fallback in a toast. */
     const reportError = useCallback((reason: unknown) => {
         showErrorToast(reason instanceof Error ? reason.message : "Could not update this list.");
     }, [showErrorToast]);
@@ -194,16 +190,18 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
                 ...current,
                 selection: new Set([...current.selection].filter(id => !absent.has(id))),
             }));
-            showErrorToast("Some problems were already removed. The remaining order has been saved.");
+            showErrorToast(absent.size === move.keys.length
+                ? "The selected problems were already removed. Nothing was moved."
+                : "Some problems were already removed. The remaining problems were moved.");
+        } else if (!isDefined(listApiCacheUpdateError)) {
+            showSuccessToast("Order saved.");
         }
-    }, [moveListItems, reportError, showErrorToast, writeBulk]);
+    }, [moveListItems, reportError, showErrorToast, showSuccessToast, writeBulk]);
 
-    /** Appends imported practice records through the bulk add API. */
     function importItems(items: ListItemInput[]) {
         return writeBulk(id => addListItems(id, items));
     }
 
-    /** Opens Problems with the active list as the add destination. */
     function addProblem() {
         navigateTo(Path.PROBLEMS, {
             [SearchKeys.ListId]: listId,

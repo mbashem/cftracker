@@ -140,7 +140,6 @@ export const listApi = createApi({
 			},
 			invalidatesTags: (_result, _error, arg) => IndividualPostTag(arg.listId),
 		}),
-		/** Moves a group before the supplied anchor or to the list end. */
 		moveListItems: builder.mutation<ListMoveResult, { listId: number; problemIds: string[]; beforeProblemId?: string }>({
 			query: ({ listId, problemIds, beforeProblemId }) => ({
 				url: `/lists/${listId}/items/move`,

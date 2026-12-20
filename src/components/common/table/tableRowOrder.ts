@@ -1,4 +1,5 @@
 import type { Key } from "react";
+import { isDefined } from "../../../util/util";
 
 export interface TableRowMove<RowKey extends Key> {
     leadKey: RowKey;
@@ -25,7 +26,7 @@ export function previewTableRowMove<Row, RowKey extends Key>(
     const moving = new Set(keys);
     const movedRows = rows.filter(row => moving.has(getKey(row)));
     const remaining = rows.filter(row => !moving.has(getKey(row)));
-    const index = beforeKey === undefined ? remaining.length : remaining.findIndex(row => getKey(row) === beforeKey);
+    const index = isDefined(beforeKey) ? remaining.findIndex(row => getKey(row) === beforeKey) : remaining.length;
     if (index < 0 || movedRows.length !== moving.size) return rows;
     remaining.splice(index, 0, ...movedRows);
     return sameTableOrder(rows, remaining, getKey) ? rows : remaining;

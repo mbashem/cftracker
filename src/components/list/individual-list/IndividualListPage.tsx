@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import type Theme from "../../../util/Theme";
 import useToast from "../../../hooks/useToast";
 import Loading from "../../common/display/Loading";
-import type { TableReorderOptions } from "../../common/table/Table";
 import type { List } from "../../../types/list";
 import ListPracticeTable from "./components/ListPracticeTable";
 import ListSelectionActions from "./components/ListSelectionActions";
@@ -21,15 +20,13 @@ export default function IndividualListPage({ listId, lists, theme }: Props) {
   const { list, visible, problemsById, busy, announcement, selection, reorderDisabledReason, confirmReorder, reportError } = details;
   const { showSuccessToast } = useToast();
   const [reorderPreviewing, setReorderPreviewing] = useState(false);
-  const reorder = useMemo<TableReorderOptions<string>>(() => ({
-    handleColumnId: "selection",
-    selection,
+  const reorder = useMemo(() => ({
     disabledReason: reorderDisabledReason ?? (busy ? "Wait for the current list change to finish." : undefined),
     rowLabels: { singular: "problem", plural: "problems" },
     onPreviewChange: setReorderPreviewing,
     onConfirm: confirmReorder,
     onError: reportError,
-  }), [selection, reorderDisabledReason, busy, confirmReorder, reportError]);
+  }), [reorderDisabledReason, busy, confirmReorder, reportError]);
 
   useEffect(() => {
     if (announcement) showSuccessToast(announcement, 500);

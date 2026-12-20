@@ -181,7 +181,7 @@ function Table<Row, RowKey extends Key>({
     columns, rows, getRowKey, theme, className = "", compact, headerOverrides, isRowEqual, reorder,
 }: Props<Row, RowKey>) {
     const {
-        displayRows, keys, selection, previewing, reorderDisabled, disabledReason, pendingKey, confirmation, indicator, dragEvents,
+        displayRows, keys, selection, previewing, reorderDisabled, disabledReason, pendingKey, confirmation, indicator, dragAnnouncement, dragEvents,
     } = useTable(rows, getRowKey, reorder);
     const hasReorder = isDefined(reorder);
     const matchingColumnIndex = hasReorder ? columns.findIndex(column => column.id === reorder.handleColumnId) : undefined;
@@ -222,12 +222,11 @@ function Table<Row, RowKey extends Key>({
     if (!hasReorder) return table;
 
     const rowLabel = indicator?.count === 1 ? reorder?.rowLabels?.singular ?? "row" : reorder?.rowLabels?.plural ?? "rows";
+    const announcement = isDefined(indicator) ? `Move ${indicator.count} ${rowLabel} ${indicator.edge} ${String(indicator.key)}.`
+        : previewing ? "Previewing a reorder. Confirm or cancel to continue." : dragAnnouncement;
     return (
         <DragDropProvider {...dragEvents} plugins={defaults => defaults.filter(plugin => plugin !== Accessibility)}>
-            <div className="visually-hidden" aria-live="polite">
-                {indicator && `Move ${indicator.count} ${rowLabel} ${indicator.edge} ${String(indicator.key)}.`}
-                {previewing && "Previewing a reorder. Confirm or cancel to continue."}
-            </div>
+            <div className="visually-hidden" aria-live="polite" aria-atomic="true">{announcement}</div>
             {table}
             <DragOverlay dropAnimation={REORDER_ANIMATION}>
                 {source => isSortable(source) && source.index >= 0 && source.index < displayRows.length && (

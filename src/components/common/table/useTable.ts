@@ -61,11 +61,11 @@ export default function useTable<Row, RowKey extends Key>(
         disabledReason = `Leave at least one other ${singularRowLabel} to drop beside.`;
     }
     const reorderDisabled = !hasReorder || isDefined(disabledReason);
-    const { indicator, ...dragEvents } = useTableDrag(
-        keys, selection, reorderDisabled, move => setDraft({ move, original: rows }),
+    const { indicator, dragAnnouncement, setDragAnnouncement, ...dragEvents } = useTableDrag(
+        keys, selection, reorderDisabled, move => setDraft({ move, original: rows }), reorder?.rowLabels,
     );
 
-    /** Submits the staged move once and clears the preview when the save finishes. */
+    /** Locks synchronously so a second confirmation cannot run before React disables the button. */
     async function confirmReorder() {
         if (!isDefined(reorder) || !isDefined(pendingMove) || confirmationDisabled || savingRef.current) return;
         savingRef.current = true;
@@ -87,9 +87,11 @@ export default function useTable<Row, RowKey extends Key>(
         cancelDisabled: saving,
         confirm: () => void confirmReorder(),
         cancel: () => {
-            if (!savingRef.current) setDraft(undefined);
+            if (savingRef.current) return;
+            setDraft(undefined);
+            setDragAnnouncement("Reorder preview canceled.");
         },
     } : undefined;
 
-    return { displayRows, keys, selection, previewing, reorderDisabled, disabledReason, pendingKey: pendingMove?.leadKey, confirmation, indicator, dragEvents };
+    return { displayRows, keys, selection, previewing, reorderDisabled, disabledReason, pendingKey: pendingMove?.leadKey, confirmation, indicator, dragAnnouncement, dragEvents };
 }
