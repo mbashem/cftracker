@@ -94,11 +94,10 @@ database Compose file alongside this setup or publish pgAdmin publicly.
 Configure the host proxy for HTTPS, forwarding to `127.0.0.1:8080`, preserving
 paths, cookies, and Authorization, setting `X-Forwarded-Proto: https`, and omitting
 OAuth query strings from access logs. Configure GitHub's OAuth callback URL to
-match each frontend origin plus `/callback/auth-gh`. CORS entries remain origins without paths. No backend redirect environment variable is required. Set frontend build variables:
+match each frontend origin plus `/callback/auth-gh`. CORS entries remain origins without paths. No backend redirect environment variable is required. Set the frontend API URL.
 
 ```dotenv
 VITE_BACKEND_API_URL=https://your-api.example/api
-VITE_IS_BACKEND_AVAILABLE=true
 ```
 
 The frontend appends `/v1` to this base URL, producing `/api/v1` requests.

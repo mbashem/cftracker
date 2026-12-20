@@ -1,11 +1,11 @@
 import type { AppDispatch, RootState } from "../store";
 import { userApi } from "../queries/userQuery";
 import { checkAuthentication, removeUser, setUser } from "../reducers/userSlice";
-import { isBackendAccessEnabled } from "../../util/backendAccess";
+import { BACKEND_API_URL } from "../../util/env";
 
 export function validateSession(token: string | undefined) {
   return async (dispatch: AppDispatch, getState: () => RootState): Promise<boolean | undefined> => {
-    const sessionToken = isBackendAccessEnabled() ? token : undefined;
+    const sessionToken = BACKEND_API_URL ? token : undefined;
     dispatch(checkAuthentication(sessionToken));
     if (!sessionToken) return false;
     const version = getState().userList.authenticationVersion;

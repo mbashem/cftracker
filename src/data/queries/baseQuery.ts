@@ -1,7 +1,6 @@
 import { fetchBaseQuery } from "@reduxjs/toolkit/query";
 import { BACKEND_API_URL } from "../../util/env";
 import { StorageService } from "../../util/StorageService";
-import { isBackendAccessEnabled } from "../../util/backendAccess";
 import type { UserState } from "../reducers/userSlice";
 
 export function hasAuthenticatedAccount(state: unknown) {
@@ -27,8 +26,8 @@ export function createBaseQuery(append: string = ""): ReturnType<typeof fetchBas
 		}
 	});
 	return (args, api, extraOptions) => {
-		if (!isBackendAccessEnabled()) {
-			return { error: { status: "CUSTOM_ERROR", error: "Backend features are not enabled in this browser." } };
+		if (!BACKEND_API_URL) {
+			return { error: { status: "CUSTOM_ERROR", error: "Backend API URL is not configured." } };
 		}
 		return baseQuery(args, api, extraOptions);
 	};

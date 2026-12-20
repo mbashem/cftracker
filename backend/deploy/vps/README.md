@@ -288,8 +288,7 @@ Launching this command authorizes the complete update. API replacement can brief
 interrupt requests. It does not run `init`, rotate credentials, change DNS/TLS,
 delete previous images/releases, restore data, or roll back automatically. Archive
 listing is not a restore test. Browser login/list smoke tests, published IPv6,
-and renewal checks remain separate. Frontend/Netlify deployment and browser opt-in
-are not part of this backend command.
+and renewal checks remain separate. Frontend/Netlify deployment is not part of this backend command.
 
 ### Guided or manual updates
 
@@ -508,7 +507,6 @@ Set Netlify build environment and redeploy:
 
 ```dotenv
 VITE_BACKEND_API_URL=https://api.example.com/api
-VITE_IS_BACKEND_AVAILABLE=true
 ```
 
 The frontend adds `/v1`. Add the custom frontend domain through Netlify before

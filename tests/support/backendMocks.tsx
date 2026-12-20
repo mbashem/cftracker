@@ -3,12 +3,10 @@ import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import type { PropsWithChildren } from "react";
 import { createDeferred } from "./deferred";
-import { StorageService } from "../../src/util/StorageService";
 
 // Set the endpoint before importing the real query modules; no hook mocks here.
 vi.stubEnv("VITE_BACKEND_API_URL", "https://backend.example.test/api");
 vi.stubEnv("VITE_DEBUG_MODE", "false");
-vi.stubEnv("VITE_IS_BACKEND_AVAILABLE", "true");
 const { userApi } = await import("../../src/data/queries/userQuery");
 const { listApi } = await import("../../src/data/queries/listQuery");
 const { default: userReducer, setUser } = await import("../../src/data/reducers/userSlice");
@@ -32,8 +30,6 @@ export const authenticatedUser = {
 };
 
 export function setupBackendMock(catalogApi = codeforcesApi) {
-  // Backend scenarios represent a browser that has opted into the rollout.
-  StorageService.saveValue(StorageService.Keys.BackendEnabled, true);
   const requests: Request[] = [];
   type ResponseHandler = (request: Request) => Response | Promise<Response>;
   function recordRequest(handler: ResponseHandler) {

@@ -4,7 +4,6 @@ import useUserStore from "../data/hooks/useUserStore";
 import { useAppDispatch } from "../data/store";
 import { validateSession } from "../data/actions/authentication";
 import { useCallback } from "react";
-import { isBackendAccessEnabled } from "../util/backendAccess";
 import { BACKEND_API_URL } from "../util/env";
 
 const failedToStartGitHubLogin = "Unable to start GitHub sign-in. This frontend may not be allowed, or the backend may be unavailable.";
@@ -12,14 +11,14 @@ const failedToStartGitHubLogin = "Unable to start GitHub sign-in. This frontend 
 function useUser() {
 	const dispatch = useAppDispatch();
 	const { userList } = useUserStore();
-	const backendEnabled = isBackendAccessEnabled();
-	const user = backendEnabled && userList.authenticationStatus === 'authenticated' ? userList.user : undefined;
+	const backendConfigured = Boolean(BACKEND_API_URL);
+	const user = backendConfigured && userList.authenticationStatus === 'authenticated' ? userList.user : undefined;
 	const [authenticate] = useLazyAuthenticateQuery();
 	const [prepareLogin, { isFetching: isPreparingLogin }] = useLazyPrepareGitHubLoginQuery();
 
 	/** Validate origin access before returning the URL that starts top-level OAuth navigation. */
 	const prepareGitHubLogin = useCallback(async () => {
-		if (!isBackendAccessEnabled()) throw new Error("Backend features are not enabled in this browser.");
+		if (!BACKEND_API_URL) throw new Error("Backend API URL is not configured.");
 		try {
 			const response = await prepareLogin(undefined, false).unwrap();
 			if (response.status !== "ready") throw new Error(failedToStartGitHubLogin);
@@ -32,7 +31,7 @@ function useUser() {
 	}, [prepareLogin]);
 
 	async function handleGithubCallback(code: string, state: string) {
-		if (!isBackendAccessEnabled()) throw new Error("Backend features are not enabled in this browser.");
+		if (!BACKEND_API_URL) throw new Error("Backend API URL is not configured.");
 		dispatch(beginAuthentication());
 		const version = dispatch((_dispatch, getState) => getState().userList.authenticationVersion);
 		const isCurrentRequest = () => dispatch((_dispatch, getState) => getState().userList.authenticationVersion) === version;
@@ -57,7 +56,7 @@ function useUser() {
 		dispatch(removeUser());
 	}, [dispatch]);
 
-	return { prepareGitHubLogin, handleGithubCallback, logout, user, isAuthenticated: user !== undefined, isCheckingAuthentication: backendEnabled && (userList.authenticationStatus === 'checking' || isPreparingLogin) };
+	return { prepareGitHubLogin, handleGithubCallback, logout, user, isAuthenticated: user !== undefined, isCheckingAuthentication: backendConfigured && (userList.authenticationStatus === 'checking' || isPreparingLogin) };
 }
 
 export default useUser;
