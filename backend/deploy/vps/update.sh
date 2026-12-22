@@ -75,7 +75,7 @@ build_bundle() {
   bash "$root/backend/deploy/vps/bundle.sh" "$release" "$bundle"
 }
 
-# Exclusively stream a local dump, validate its archive index, then publish the retained backup.
+# Exclusively stream a local dump, read its contents, then publish the retained backup.
 save_local_backup() {
   # Exclusive creation preserves earlier successful dumps and failed partial files.
   set -C
@@ -83,13 +83,13 @@ save_local_backup() {
     'sudo -n docker exec cftracker-postgres-1 pg_dump -U postgres -d cftracker -Fc' \
     > "$backup.partial"
   [[ -s $backup.partial ]] || fail 'Database export was empty; deployment stopped.'
-  # The existing PostgreSQL container inspects the stream. No dump is saved there.
+  # Read the archive's schema and data by generating SQL without executing it.
   ssh -T -o BatchMode=yes "$ssh_target" \
-    'sudo -n docker exec -i cftracker-postgres-1 pg_restore --list >/dev/null' \
+    'sudo -n docker exec -i cftracker-postgres-1 pg_restore --exit-on-error --file=/dev/null' \
     < "$backup.partial"
   ln "$backup.partial" "$backup"
   rm "$backup.partial"
-  echo "Verified local backup: $backup"
+  echo "Local backup passed the archive read check: $backup"
 }
 
 # Validate operator input and coordinate preflight, build, upload, backup, deployment, and verification.
@@ -148,7 +148,7 @@ main() {
   remote_stage verify
   echo "Release deployed: $release"
   echo "PostgreSQL container preserved: $postgres_id"
-  echo "Keep the verified local backup: $backup"
+  echo "Keep the validated local archive: $backup"
   echo 'Still required: browser login/list smoke tests, published IPv6 checks, and certificate-renewal testing.'
 }
 

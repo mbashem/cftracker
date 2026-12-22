@@ -137,11 +137,13 @@ For VPS backups, follow [the local backup procedure](deploy/vps/README.md#save-t
 Run the SSH command from your computer and redirect the dump locally, not on the
 VPS. It streams `pg_dump -Fc` without saving a dump file on the server. Check
 command success and stream the local file to the existing container's
-`pg_restore --list` before deployment. No local PostgreSQL tools or server-side
-dump file are needed; the release command requires `--local-backup-confirmed`.
-Archive listing is not a full restore test. Dumps contain the database, not
-cluster roles; retain initialization SQL and credential recovery separately and
-securely. Keep backups outside cloud-synced folders and periodically test restore.
+`pg_restore --exit-on-error --file=/dev/null` before deployment. This reads the
+archive contents and generates restore SQL without connecting to a database.
+The release command requires `--local-backup-confirmed`. Keep local backups
+outside cloud-synced folders and test full restores periodically in an isolated
+database. Before a significant migration, test the archive you will rely on.
+Retain initialization SQL and credential recovery separately and securely because
+the dump omits cluster roles.
 
 For an actual restore, stop the backend, create an empty destination database
 owned by the administrator, restore with `pg_restore --no-owner --no-privileges`,

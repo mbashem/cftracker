@@ -57,6 +57,7 @@ ssh() {
     printf 'archive fixture'
     [[ $SCENARIO != export-failure ]] || return 72
   elif [[ ${5:-} == *pg_restore* ]]; then
+    [[ ${5} == 'sudo -n docker exec -i cftracker-postgres-1 pg_restore --exit-on-error --file=/dev/null' ]] || return 99
     printf 'inspect\\n' >> "$events"
     [[ $(cat) == 'archive fixture' ]] || return 99
     [[ $SCENARIO != inspection-failure ]] || return 73
