@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/mbashem/cftracker/backend/internal/auth"
 	"github.com/mbashem/cftracker/backend/internal/health"
+	"github.com/mbashem/cftracker/backend/internal/limits"
 	"github.com/mbashem/cftracker/backend/internal/lists"
 	"github.com/mbashem/cftracker/backend/internal/middlewares"
 	"github.com/mbashem/cftracker/backend/internal/problems"
@@ -21,7 +22,6 @@ type Dependencies struct {
 }
 
 func RegisterRoutes(server *gin.Engine, dependencies Dependencies) {
-	server.Use(middlewares.LimitRequestBody)
 	health.RegisterRoutes(server, dependencies.Health)
 	authentication := server.Group("")
 	protected := server.Group("/api/v1", middlewares.Authenticate)
@@ -29,8 +29,12 @@ func RegisterRoutes(server *gin.Engine, dependencies Dependencies) {
 		authentication.Use(middlewares.LimitAuthentication(dependencies.RateLimits))
 		protected.Use(middlewares.LimitUser(dependencies.RateLimits))
 	}
+	// Reject unauthorized and rate-limited requests before allocating body buffers.
+	limitBody := middlewares.LimitRequestBody(limits.RequestBodyBytes)
+	authentication.Use(limitBody)
+	standard := protected.Group("", limitBody)
 	auth.RegisterRoutes(authentication, dependencies.Auth)
-	users.RegisterRoutes(protected, dependencies.Users)
+	users.RegisterRoutes(standard, dependencies.Users)
 	lists.RegisterRoutes(protected, dependencies.Lists)
-	problems.RegisterRoutes(protected, dependencies.Problems)
+	problems.RegisterRoutes(standard, dependencies.Problems)
 }
