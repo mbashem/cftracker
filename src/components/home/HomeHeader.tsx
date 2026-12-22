@@ -1,5 +1,5 @@
 import { useState } from "react";
-import ExperimentalIcon from "../common/display/ExperimentalIcon";
+import ExperimentalBadge from "../common/display/ExperimentalBadge";
 import { AddButton, CloseButton } from "../common/buttons/IconButton";
 import TextInputForm from "../common/forms/TextInputForm";
 
@@ -15,9 +15,8 @@ function HomeHeader({ handles, onAddHandle, onRemoveHandle }: HomeHeaderProps) {
 
   return (
     <header className="mb-4">
-      <h1 className="h2 fw-bold mb-3 d-inline-block position-relative">
-        Home
-        <ExperimentalIcon />
+      <h1 className="h2 fw-bold mb-3 d-inline-block">
+        <ExperimentalBadge experimental>Home</ExperimentalBadge>
       </h1>
       <div className="d-flex flex-wrap align-items-center gap-2">
         {hasHandles ? (
