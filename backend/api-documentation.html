@@ -99,7 +99,7 @@
             <tr><td>GET</td><td><a href="#profile"><code>/api/v1/user/profile</code></a></td><td>Bearer</td><td>Read profile</td></tr>
             <tr><td>PUT</td><td><a href="#handle"><code>/api/v1/user/cfhandle</code></a></td><td>Bearer</td><td>Select Codeforces handle</td></tr>
             <tr><td>GET</td><td><a href="#challenge"><code>/api/v1/user/cfverification-token</code></a></td><td>Bearer</td><td>Get ownership challenge</td></tr>
-            <tr><td>GET</td><td><a href="#verify"><code>/api/v1/user/verify-cftoken</code></a></td><td>Bearer</td><td>Check ownership proof</td></tr>
+            <tr><td>POST</td><td><a href="#verify"><code>/api/v1/user/verify-cftoken</code></a></td><td>Bearer</td><td>Check ownership proof</td></tr>
             <tr><td>GET</td><td><a href="#list-all"><code>/api/v1/lists</code></a></td><td>Bearer</td><td>Read lists</td></tr>
             <tr><td>POST</td><td><a href="#list-create"><code>/api/v1/lists</code></a></td><td>Bearer</td><td>Create list</td></tr>
             <tr><td>GET</td><td><a href="#list-get"><code>/api/v1/lists/:listId</code></a></td><td>Bearer</td><td>Read list and items</td></tr>
@@ -218,6 +218,7 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
         </article>
         <article class="endpoint" id="callback" data-method="GET" data-path="/api/v1/auth/github/callback">
           <h3><span class="method get">GET</span> /api/v1/auth/github/callback</h3><span class="auth">Public route · requires the matching OAuth state cookie</span>
+          <p>Response header <code>Cache-Control: no-store</code>.</p>
           <p>Query parameters: <code>code</code> (GitHub authorization code) and <code>state</code> (the value GitHub returned). No JSON body. The state must match the cookie from login.</p>
           <p>After validating state, the backend exchanges the code, retrieves the GitHub user, creates or updates the local account, and signs a session JWT. The response is JSON; it does not redirect to the frontend.</p>
           <pre><code>HTTP 200
@@ -258,14 +259,15 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
         </article>
         <article class="endpoint" id="challenge" data-method="GET" data-path="/api/v1/user/cfverification-token">
           <h3><span class="method get">GET</span> /api/v1/user/cfverification-token</h3><span class="auth">Bearer token · no request body or query parameters</span>
+          <p>Response header <code>Cache-Control: no-store</code>.</p>
           <p>Creates or reuses a nine-character challenge bound to the authenticated user and selected handle. Pending challenges expire after one hour and are stored in memory; restarting the backend loses them.</p>
           <pre><code>HTTP 200
 {"token":"aB3dE6gH9"}</code></pre>
           <p><strong>Errors:</strong> <code>400</code> — <code>User is already verified</code>; <code>500</code> — <code>Failed to generate token</code>.</p>
           <p>Select a handle first. The current handler does not explicitly reject an empty selected handle. This challenge is distinct from the session JWT and is not an Authorization credential.</p>
         </article>
-        <article class="endpoint" id="verify" data-method="GET" data-path="/api/v1/user/verify-cftoken">
-          <h3><span class="method get">GET</span> /api/v1/user/verify-cftoken</h3><span class="auth">Bearer token · no request body or query parameters · updates ownership state</span>
+        <article class="endpoint" id="verify" data-method="POST" data-path="/api/v1/user/verify-cftoken">
+          <h3><span class="method post">POST</span> /api/v1/user/verify-cftoken</h3><span class="auth">Bearer token · no request body or query parameters · updates ownership state</span>
           <ol>
             <li>Select your Codeforces handle with <a href="#handle">PUT /user/cfhandle</a>.</li>
             <li>Obtain the <a href="#challenge">ownership challenge</a>.</li>
@@ -412,7 +414,7 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
             <tr><td>Codeforces calls</td><td>One request per minute; burst 1</td><td>Shared per user by ownership checks and historical-handle lookups</td><td><code>CODEFORCES_COOLDOWN</code></td></tr>
           </tbody>
         </table></div>
-        <p>A <code>429</code> also sets <code>Cache-Control: no-store</code>. <code>Retry-After</code> is exposed to CORS clients. Rate allowances and ownership challenges are process-local; use one backend instance until those stores are shared. Even though ownership verification uses GET, it changes state and may consume the Codeforces allowance.</p>
+        <p>A <code>429</code> also sets <code>Cache-Control: no-store</code>. <code>Retry-After</code> is exposed to CORS clients. Rate allowances and ownership challenges are process-local; use one backend instance until those stores are shared. Ownership verification uses the write allowance and may consume the Codeforces allowance.</p>
         <h3 id="provider-errors">Codeforces provider errors</h3>
         <div class="table-wrap"><table>
           <caption>Applies to ownership verification and historical-handle lookup.</caption>

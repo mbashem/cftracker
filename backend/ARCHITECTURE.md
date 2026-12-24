@@ -230,7 +230,7 @@ All four routes can return `401 {"error":"Unauthorized"}` before the handler run
 | `GET /api/v1/user/profile` | None | `200 {"user": User}` | No additional handler-specific errors. |
 | `PUT /api/v1/user/cfhandle` | `{"cf_handle":"tourist"}` | `200 {"message":"CF Handle updated"}` | `400` invalid body/handle; `409` stale handles; `500` database write; provider errors below. |
 | `GET /api/v1/user/cfverification-token` | None; selected handle is read from the database. | `200 {"token":"9-character challenge"}` | `400` already verified; `500` token generation failure. |
-| `GET /api/v1/user/verify-cftoken` | None; reads the challenge and selected handle server-side. | `200 {"message":"User verified"}` | `400` already verified or invalid/expired/missing token; `409` stale handles; `500` database write; provider errors below. |
+| `POST /api/v1/user/verify-cftoken` | None; reads the challenge and selected handle server-side. | `200 {"message":"User verified"}` | `400` already verified or invalid/expired/missing token; `409` stale handles; `500` database write; provider errors below. |
 
 Handle input is required, limited to 255 characters by binding validation, then trimmed; whitespace-only values and semicolons are rejected. With no stored proof, selecting a handle does not call Codeforces or establish that the account exists. The challenge endpoint currently does not reject an empty selected handle; clients should select a handle first.
 
@@ -418,7 +418,7 @@ sequenceDiagram
     API-->>Client: 200 token
     Client-->>User: Ask user to set Codeforces firstName to token
     User->>CF: Update Settings / Social / First name
-    Client->>API: GET /api/v1/user/verify-cftoken
+    Client->>API: POST /api/v1/user/verify-cftoken
     API->>DB: Read current selected and verified handles
     DB-->>API: User snapshot
     API->>CF: user.info selected handle, checkHistoricHandles=false

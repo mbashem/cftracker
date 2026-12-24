@@ -20,6 +20,26 @@ var (
 	ErrGitHubInvalidResponse  = errors.New("github returned an invalid user response")
 )
 
+type githubUserResponseError struct {
+	cause  error
+	status int
+}
+
+func (err *githubUserResponseError) Error() string { return err.cause.Error() }
+func (err *githubUserResponseError) Unwrap() error { return err.cause }
+
+func githubProviderStatus(err error) int {
+	var exchangeError *oauth2.RetrieveError
+	if errors.As(err, &exchangeError) && exchangeError.Response != nil {
+		return exchangeError.Response.StatusCode
+	}
+	var userResponseError *githubUserResponseError
+	if errors.As(err, &userResponseError) {
+		return userResponseError.status
+	}
+	return 0
+}
+
 type GitHubProvider interface {
 	AuthorizationURL(state string, redirectURL string) string
 	Authenticate(context.Context, string, string) (*GitHubUser, error)
@@ -76,12 +96,14 @@ func (client *GitHubClient) Authenticate(ctx context.Context, code string, redir
 	defer response.Body.Close()
 
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: status %d", ErrGitHubRejectedResponse, response.StatusCode)
+		return nil, &githubUserResponseError{cause: ErrGitHubRejectedResponse, status: response.StatusCode}
 	}
 
 	var user GitHubUser
 	if err := json.NewDecoder(response.Body).Decode(&user); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGitHubInvalidResponse, err)
+		return nil, &githubUserResponseError{
+			cause: fmt.Errorf("%w: %w", ErrGitHubInvalidResponse, err), status: response.StatusCode,
+		}
 	}
 
 	return &user, nil

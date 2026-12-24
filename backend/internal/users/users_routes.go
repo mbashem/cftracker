@@ -8,5 +8,5 @@ func RegisterRoutes(server gin.IRouter, api *API) {
 	userServer.GET("/profile", api.GetProfile)
 	userServer.PUT("/cfhandle", api.UpdateCFHandle)
 	userServer.GET("/cfverification-token", api.GetCFVerificationToken)
-	userServer.GET("/verify-cftoken", api.VerifyCFVerificationToken)
+	userServer.POST("/verify-cftoken", api.VerifyCFVerificationToken)
 }

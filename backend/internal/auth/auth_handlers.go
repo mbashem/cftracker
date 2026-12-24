@@ -92,6 +92,7 @@ func (handler *AuthHandler) GitHubLogin(context *gin.Context) {
 }
 
 func (handler *AuthHandler) GitHubCallback(context *gin.Context) {
+	context.Header("Cache-Control", "no-store")
 	if !consumeGitHubOAuthState(context) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": invalidGitHubOAuthState})
 		return
@@ -196,18 +197,24 @@ func requestUsesHTTPS(request *http.Request) bool {
 }
 
 func writeGitHubProviderError(context *gin.Context, err error) {
-	log.Printf("GitHub provider failed: %v", err)
-
+	category := "unknown_provider_failure"
+	status := http.StatusInternalServerError
+	message := failedToGetUserInfo
 	switch {
 	case errors.Is(err, ErrGitHubTokenExchange):
-		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToExchangeToken})
+		category, message = "token_exchange_failed", failedToExchangeToken
 	case errors.Is(err, ErrGitHubUserRequest):
-		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToGetUserInfo})
+		category = "user_request_failed"
 	case errors.Is(err, ErrGitHubRejectedResponse):
-		context.JSON(http.StatusBadGateway, gin.H{"error": githubUserRequestFailed})
+		category, status, message = "user_request_rejected", http.StatusBadGateway, githubUserRequestFailed
 	case errors.Is(err, ErrGitHubInvalidResponse):
-		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToDecodeUserInfo})
-	default:
-		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToGetUserInfo})
+		category, message = "invalid_user_response", failedToDecodeUserInfo
 	}
+	// Upstream errors can include response bodies. Log only selected metadata.
+	if upstreamStatus := githubProviderStatus(err); upstreamStatus != 0 {
+		log.Printf("GitHub provider failed: category=%s upstream_status=%d", category, upstreamStatus)
+	} else {
+		log.Printf("GitHub provider failed: category=%s", category)
+	}
+	context.JSON(status, gin.H{"error": message})
 }

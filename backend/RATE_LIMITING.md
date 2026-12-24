@@ -96,7 +96,7 @@ User routes add `/user` to the protected group; list routes add `/lists`. Featur
 | `GET /api/v1/user/profile` | General |
 | `PUT /api/v1/user/cfhandle` | General + write; Codeforces only if a historical lookup is needed |
 | `GET /api/v1/user/cfverification-token` | General |
-| `GET /api/v1/user/verify-cftoken` | General; Codeforces if verification reaches the provider call |
+| `POST /api/v1/user/verify-cftoken` | General + write; Codeforces if verification reaches the provider call |
 | `GET /api/v1/lists` | General |
 | `POST /api/v1/lists` | General + write |
 | `GET /api/v1/lists/:listId` | General |

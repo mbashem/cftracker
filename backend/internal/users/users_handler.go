@@ -136,6 +136,7 @@ func (api *API) UpdateCFHandle(context *gin.Context) {
 }
 
 func (api *API) GetCFVerificationToken(context *gin.Context) {
+	context.Header("Cache-Control", "no-store")
 	id := context.GetInt64(middlewares.UserIdKey)
 	user, err := api.userRepository.FindByID(context.Request.Context(), id)
 	if err != nil {
