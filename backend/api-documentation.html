@@ -304,7 +304,7 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
   "message":"List created",
   "list":{"id":5,"user_id":7,"name":"Practice","created_at":"2026-10-26T12:00:00Z"}
 }</code></pre>
-          <p><strong>Errors:</strong> <code>400</code> — <code>Invalid format</code> for malformed or invalid input; <code>409</code> — <code>maximum of 20 lists per account reached</code>; <code>500</code> — <code>Failed to create list</code>, including a duplicate name under the current error mapping.</p>
+          <p><strong>Errors:</strong> <code>400</code> for malformed or invalid input, including unknown fields or trailing JSON. <code>409</code> for a duplicate name within the account or an exhausted list quota. <code>500</code> for unexpected persistence failures.</p>
           <h4>Example request</h4>
           <pre><code>curl -X POST "$API_BASE/lists" \
   -H "Authorization: Bearer $JWT" \
@@ -327,7 +327,7 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
           <pre><code>{"name":"Updated practice"}</code></pre>
           <pre><code>HTTP 200
 {"message":"List name updated"}</code></pre>
-          <p>The same name-validation rules apply. The response does not include the updated list; refetch it if needed. <code>400</code> — <code>Invalid format</code>; <code>500</code> — <code>Failed to update list</code>, including duplicate-name database failures.</p>
+          <p>The same name and JSON validation rules apply. Refetch the list to get its updated details. <code>400</code> for invalid input, <code>409</code> if another list in the account has that name, and <code>500</code> for unexpected persistence failures.</p>
         </article>
         <article class="endpoint" id="list-delete" data-method="DELETE" data-path="/api/v1/lists/:listId">
           <h3><span class="method delete">DELETE</span> /api/v1/lists/:listId</h3><span class="auth">Bearer token · no request body</span>

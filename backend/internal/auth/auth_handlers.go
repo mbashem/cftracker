@@ -23,8 +23,6 @@ const (
 	githubUserRequestFailed    API_MESSAGE = "GitHub user request failed"
 	failedToDecodeUserInfo     API_MESSAGE = "Failed to decode user info"
 	failedToSaveUser           API_MESSAGE = "Failed to save user"
-	failedToLoadUser           API_MESSAGE = "Failed to load user"
-	failedToUpdateUser         API_MESSAGE = "Failed to update user"
 	failedToGenerateToken      API_MESSAGE = "Failed to generate token"
 	failedToInitializeGitHub   API_MESSAGE = "Failed to initialize GitHub login"
 	invalidGitHubOAuthState    API_MESSAGE = "Invalid GitHub OAuth state"
@@ -109,30 +107,15 @@ func (handler *AuthHandler) GitHubCallback(context *gin.Context) {
 		return
 	}
 
-	user, err := handler.userRepository.FindByGitHubID(context.Request.Context(), githubUser.ID)
-	switch {
-	case errors.Is(err, users.ErrUserNotFound):
-		user = &users.User{
-			GithubID:       githubUser.ID,
-			GithubUserName: githubUser.Login,
-			Email:          githubUser.Email,
-			AvatarURL:      githubUser.AvatarURL,
-		}
-		if err := handler.userRepository.Save(context.Request.Context(), user); err != nil {
-			context.JSON(http.StatusInternalServerError, gin.H{"error": failedToSaveUser})
-			return
-		}
-	case err != nil:
-		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToLoadUser})
+	user, err := handler.userRepository.UpsertGitHubUser(context.Request.Context(), users.User{
+		GithubID:       githubUser.ID,
+		GithubUserName: githubUser.Login,
+		Email:          githubUser.Email,
+		AvatarURL:      githubUser.AvatarURL,
+	})
+	if err != nil {
+		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToSaveUser})
 		return
-	default:
-		user.GithubUserName = githubUser.Login
-		user.Email = githubUser.Email
-		user.AvatarURL = githubUser.AvatarURL
-		if err := handler.userRepository.Update(context.Request.Context(), user); err != nil {
-			context.JSON(http.StatusInternalServerError, gin.H{"error": failedToUpdateUser})
-			return
-		}
 	}
 
 	jwtToken, err := handler.generateToken(githubUser.Email, user.ID)

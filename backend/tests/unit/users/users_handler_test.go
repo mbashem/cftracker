@@ -136,6 +136,8 @@ func TestUserHandlers(t *testing.T) {
 			assertState:             expectUserAndToken(updatedUser, "", false),
 		},
 		validationCase("handle update rejects malformed JSON", http.MethodPut, testCFHandlePath, `{"cf_handle":`, invalidRequest),
+		validationCase("handle update rejects unknown fields", http.MethodPut, testCFHandlePath, `{"cf_handle":"tourist","extra":true}`, invalidRequest),
+		validationCase("handle update rejects trailing JSON", http.MethodPut, testCFHandlePath, `{"cf_handle":"tourist"} {}`, invalidRequest),
 		userNotFoundCase("handle update returns not found", http.MethodPut, testCFHandlePath,
 			fmt.Sprintf(`{"cf_handle":"%s"}`, testUpdatedCFHandle), findUserCall),
 		userReadFailureCase("handle update handles lookup failure", http.MethodPut, testCFHandlePath,

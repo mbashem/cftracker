@@ -7,11 +7,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 	"github.com/mbashem/cftracker/backend/internal/middlewares"
 	"github.com/mbashem/cftracker/backend/internal/ratelimit"
+	"github.com/mbashem/cftracker/backend/internal/utils"
 )
 
 type API_MESSAGE string
@@ -90,9 +92,10 @@ func (api *API) GetProfile(context *gin.Context) {
 
 func (api *API) UpdateCFHandle(context *gin.Context) {
 	var request struct {
-		CFHandle string `json:"cf_handle" binding:"required,max=255"`
+		CFHandle string `json:"cf_handle"`
 	}
-	if err := context.ShouldBindJSON(&request); err != nil {
+	if err := utils.DecodeJSON(context.Request.Body, &request); err != nil ||
+		request.CFHandle == "" || utf8.RuneCountInString(request.CFHandle) > 255 {
 		context.JSON(http.StatusBadRequest, gin.H{"error": invalidRequest})
 		return
 	}
@@ -149,14 +152,12 @@ func (api *API) GetCFVerificationToken(context *gin.Context) {
 		return
 	}
 
-	token, found := api.tokens.GetToken(id, user.CFHandle)
-	if !found {
-		token, err = api.generateToken(9)
-		if err != nil {
-			context.JSON(http.StatusInternalServerError, gin.H{"error": failedToGenerateToken})
-			return
-		}
-		api.tokens.SetToken(id, user.CFHandle, token, time.Hour)
+	token, err := api.tokens.GetOrCreateToken(id, user.CFHandle, time.Hour, func() (string, error) {
+		return api.generateToken(9)
+	})
+	if err != nil {
+		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToGenerateToken})
+		return
 	}
 
 	context.JSON(http.StatusOK, gin.H{"token": token})

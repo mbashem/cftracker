@@ -10,6 +10,7 @@ import (
 	"github.com/mbashem/cftracker/backend/internal/limits"
 	"github.com/mbashem/cftracker/backend/internal/lists/items"
 	"github.com/mbashem/cftracker/backend/internal/middlewares"
+	"github.com/mbashem/cftracker/backend/internal/utils"
 )
 
 type API struct {
@@ -20,7 +21,7 @@ type API struct {
 type API_MESSAGE string
 
 type listNameRequest struct {
-	Name string `json:"name" binding:"required"`
+	Name string `json:"name"`
 }
 
 const (
@@ -60,7 +61,7 @@ func NewAPI(listRepository ListRepository, listItemsRepository items.ListItemRep
 func (api *API) CreateListHandler(context *gin.Context) {
 	userId := context.GetInt64(middlewares.UserIdKey)
 	var request listNameRequest
-	if err := context.ShouldBindJSON(&request); err != nil {
+	if err := utils.DecodeJSON(context.Request.Body, &request); err != nil {
 		context.JSON(http.StatusBadRequest, gin.H{"error": invalidFormat})
 		return
 	}
@@ -87,7 +88,7 @@ func (api *API) UpdateListNameHandler(context *gin.Context) {
 	}
 
 	var request listNameRequest
-	if err := context.ShouldBindJSON(&request); err != nil {
+	if err := utils.DecodeJSON(context.Request.Body, &request); err != nil {
 		context.JSON(http.StatusBadRequest, gin.H{"error": invalidFormat})
 		return
 	}
@@ -213,9 +214,9 @@ func writeListRepositoryError(context *gin.Context, err error, clientMessage API
 		context.JSON(http.StatusBadRequest, gin.H{"error": limits.ErrInvalidListName.Error()})
 		return
 	}
-	for _, limitError := range []error{limits.ErrListQuota, limits.ErrItemQuota} {
-		if errors.Is(err, limitError) {
-			context.JSON(http.StatusConflict, gin.H{"error": limitError.Error()})
+	for _, conflict := range []error{ErrDuplicateListName, limits.ErrListQuota, limits.ErrItemQuota} {
+		if errors.Is(err, conflict) {
+			context.JSON(http.StatusConflict, gin.H{"error": conflict.Error()})
 			return
 		}
 	}
