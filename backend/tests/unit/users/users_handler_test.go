@@ -97,6 +97,10 @@ func TestUserHandlers(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(previousLogOutput) })
 
 	user := newUserHandlerFixture()
+	userWithoutHandle := user
+	userWithoutHandle.CFHandle = ""
+	userWithBlankHandle := user
+	userWithBlankHandle.CFHandle = " \t"
 	verifiedUser := user
 	verifiedUser.CFVerifiedHandle = verifiedUser.CFHandle
 	updatedUser := verifiedUser
@@ -235,7 +239,7 @@ func TestUserHandlers(t *testing.T) {
 				tokens.SetToken(testUserHandlerID, testUpdatedCFHandle, testStoredVerificationToken, time.Hour)
 			},
 			expectedStatus: http.StatusBadRequest, expectedBody: errorBody(invalidVerificationToken),
-			expectedCalls: []userDependencyCall{findUserCall}, expectedVerificationHandles: expectedVerificationHandles,
+			expectedCalls: []userDependencyCall{findUserCall},
 		},
 		{
 			name: "verification rejects a concurrent verified handle change", method: http.MethodPost, path: testVerifyTokenPath,
@@ -251,6 +255,13 @@ func TestUserHandlers(t *testing.T) {
 			expectedCalls: []userDependencyCall{findUserCall, verifyUserCall}, expectedVerificationHandles: expectedVerificationHandles,
 		},
 		// Verification token
+		{
+			name: "token endpoint requires a selected handle", method: http.MethodGet, path: testVerificationTokenPath,
+			setup: storeUserSetup(userWithoutHandle), expectedStatus: http.StatusBadRequest,
+			expectedBody:  errorBody("Select a Codeforces handle before verifying."),
+			expectedCalls: []userDependencyCall{findUserCall},
+			assertState:   expectUserAndToken(userWithoutHandle, "", false),
+		},
 		{
 			name: "token endpoint creates and stores a token", method: http.MethodGet, path: testVerificationTokenPath,
 			expectedStatus: http.StatusOK,
@@ -290,6 +301,12 @@ func TestUserHandlers(t *testing.T) {
 
 		// Codeforces verification
 		{
+			name: "verification rejects a whitespace-only handle", method: http.MethodPost, path: testVerifyTokenPath,
+			setup: storeUserSetup(userWithBlankHandle), expectedStatus: http.StatusBadRequest,
+			expectedBody:  errorBody("Select a Codeforces handle before verifying."),
+			expectedCalls: []userDependencyCall{findUserCall},
+		},
+		{
 			name: "verification matches, persists, and deletes the token", method: http.MethodPost, path: testVerifyTokenPath,
 			setup: seedTokenSetup(testStoredVerificationToken), expectedStatus: http.StatusOK,
 			expectedBody:                messageBody(userVerified),
@@ -315,9 +332,16 @@ func TestUserHandlers(t *testing.T) {
 		{
 			name: "verification rejects a missing token", method: http.MethodPost, path: testVerifyTokenPath,
 			expectedStatus: http.StatusBadRequest, expectedBody: errorBody(invalidVerificationToken),
-			expectedCalls:               []userDependencyCall{findUserCall},
-			expectedVerificationHandles: expectedVerificationHandles,
-			assertState:                 expectUserAndToken(user, "", false),
+			expectedCalls: []userDependencyCall{findUserCall},
+			assertState:   expectUserAndToken(user, "", false),
+		},
+		{
+			name: "verification rejects an expired challenge without calling Codeforces", method: http.MethodPost, path: testVerifyTokenPath,
+			setup: func(_ *mockUserState, tokens *users.VerificationTokenStore) {
+				tokens.SetToken(testUserHandlerID, testOriginalCFHandle, testStoredVerificationToken, -time.Second)
+			},
+			expectedStatus: http.StatusBadRequest, expectedBody: errorBody(invalidVerificationToken),
+			expectedCalls: []userDependencyCall{findUserCall},
 		},
 		userNotFoundCase("verification returns not found", http.MethodPost, testVerifyTokenPath, "", findUserCall),
 		userReadFailureCase("verification handles lookup failure", http.MethodPost, testVerifyTokenPath, "", findUserCall),
@@ -425,7 +449,10 @@ func providerErrorCase(
 ) userHandlerTestCase {
 	return userHandlerTestCase{
 		name: name, method: http.MethodPost, path: testVerifyTokenPath,
-		setup:          operationFailureSetup(getVerificationValueOperation, fmt.Errorf("provider failure: %w", providerError)),
+		setup: combineSetups(
+			seedTokenSetup(testStoredVerificationToken),
+			operationFailureSetup(getVerificationValueOperation, fmt.Errorf("provider failure: %w", providerError)),
+		),
 		expectedStatus: expectedStatus, expectedBody: errorBody(expectedMessage),
 		expectedCalls:               []userDependencyCall{expectedCall},
 		expectedVerificationHandles: []string{testOriginalCFHandle},
@@ -520,10 +547,17 @@ func TestCodeforcesCallsShareCooldownAndFailuresConsumeAllowance(t *testing.T) {
 	state := newMockUserState()
 	provider := testutil.NewCodeforcesProviderMock("")
 	provider.VerificationError = users.ErrCodeforcesRequest
-	api := users.NewAPI(mockUserRepository{state}, nil, provider, users.WithRateLimits(service))
+	tokens := users.NewVerificationTokenStore()
+	api := users.NewAPI(mockUserRepository{state}, tokens, provider, users.WithRateLimits(service))
 	router := newUserHandlerTestRouter(api)
 	state.expectedContext = t.Context()
 	response := performUserRequest(t.Context(), router, http.MethodPost, testVerifyTokenPath, "")
+	assertResponseStatus(t, response, http.StatusBadRequest)
+	if len(provider.VerificationHandles) != 0 {
+		t.Fatal("verification contacted Codeforces without a challenge")
+	}
+	tokens.SetToken(testUserHandlerID, testOriginalCFHandle, testStoredVerificationToken, time.Hour)
+	response = performUserRequest(t.Context(), router, http.MethodPost, testVerifyTokenPath, "")
 	assertResponseStatus(t, response, http.StatusInternalServerError)
 	user := state.users[testUserHandlerID]
 	user.CFVerifiedHandle = "old-handle"
@@ -547,10 +581,41 @@ func TestCodeforcesCallsShareCooldownAndFailuresConsumeAllowance(t *testing.T) {
 	user = state.users[testUserHandlerID]
 	user.CFHandle = "different-handle"
 	state.storeUser(user)
+	tokens.SetToken(user.ID, user.CFHandle, testStoredVerificationToken, time.Hour)
 	response = performUserRequest(t.Context(), router, http.MethodPost, testVerifyTokenPath, "")
 	assertResponseStatus(t, response, http.StatusTooManyRequests)
 	if len(provider.VerificationHandles) != 1 {
 		t.Fatal("verification bypassed handle lookup cooldown")
+	}
+}
+
+// Generated by Codex and not thoroughly checked for correctness.
+func TestVerificationRejectsChallengeChangesDuringProviderLookup(t *testing.T) {
+	for _, testCase := range []struct {
+		name     string
+		token    string
+		duration time.Duration
+	}{
+		{"challenge expires", testStoredVerificationToken, -time.Second},
+		{"challenge is replaced", "new-challenge", time.Hour},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			state := newMockUserState()
+			tokens := users.NewVerificationTokenStore()
+			seedTokenSetup(testStoredVerificationToken)(state, tokens)
+			api, provider := newUserHandlerTestAPI(state, tokens)
+			provider.VerificationValue = testCase.token
+			provider.BeforeVerification = func() {
+				tokens.SetToken(testUserHandlerID, testOriginalCFHandle, testCase.token, testCase.duration)
+			}
+			state.expectedContext = t.Context()
+			response := performUserRequest(t.Context(), newUserHandlerTestRouter(api), http.MethodPost, testVerifyTokenPath, "")
+			assertResponseStatus(t, response, http.StatusBadRequest)
+			assertJSONBody(t, response, errorBody(invalidVerificationToken))
+			if state.users[testUserHandlerID].IsCFVerified() {
+				t.Fatal("verification persisted after the challenge changed")
+			}
+		})
 	}
 }
 

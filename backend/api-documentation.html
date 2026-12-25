@@ -263,8 +263,8 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
           <p>Creates or reuses a nine-character challenge bound to the authenticated user and selected handle. Pending challenges expire after one hour and are stored in memory; restarting the backend loses them.</p>
           <pre><code>HTTP 200
 {"token":"aB3dE6gH9"}</code></pre>
-          <p><strong>Errors:</strong> <code>400</code> — <code>User is already verified</code>; <code>500</code> — <code>Failed to generate token</code>.</p>
-          <p>Select a handle first. The current handler does not explicitly reject an empty selected handle. This challenge is distinct from the session JWT and is not an Authorization credential.</p>
+          <p><strong>Errors</strong> include <code>400</code> when no handle is selected or the user is already verified, and <code>500</code> if challenge generation fails.</p>
+          <p>The challenge is only used to verify ownership of the selected Codeforces handle.</p>
         </article>
         <article class="endpoint" id="verify" data-method="POST" data-path="/api/v1/user/verify-cftoken">
           <h3><span class="method post">POST</span> /api/v1/user/verify-cftoken</h3><span class="auth">Bearer token · no request body or query parameters · updates ownership state</span>
@@ -272,13 +272,13 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
             <li>Select your Codeforces handle with <a href="#handle">PUT /user/cfhandle</a>.</li>
             <li>Obtain the <a href="#challenge">ownership challenge</a>.</li>
             <li>Set that Codeforces account's <strong>first name</strong> to the exact challenge and save its profile.</li>
-            <li>Call this endpoint. The backend reads Codeforces <code>user.info</code> and compares <code>firstName</code> with its stored challenge.</li>
+            <li>Call this endpoint. The backend requires a selected handle and an active challenge before requesting <code>user.info</code>. It rechecks the challenge and compares it with <code>firstName</code> before saving.</li>
             <li>On success, refresh <a href="#profile">your profile</a>. The challenge is deleted and <code>cf_verified_handle</code> is set to the selected handle.</li>
           </ol>
           <pre><code>HTTP 200
 {"message":"User verified"}</code></pre>
           <p>The challenge is read server-side; do not submit it as a query parameter. Handle matching ignores case, while the challenge comparison is exact. The provider lookup disables historical-handle matching for this ownership check.</p>
-          <p><strong>Errors:</strong> <code>400</code> — <code>User is already verified</code> or <code>Invalid token</code> (including missing, expired, or mismatched challenges); <code>409</code> — <code>Codeforces handle changed; please retry</code>; <code>500</code> — <code>Failed to verify user. Please try again later!</code>; <a href="#provider-errors">provider errors</a>; <code>429</code> on cooldown.</p>
+          <p><strong>Errors</strong> include <code>400</code> for no selected handle, an already verified account, or an invalid, expired, or missing challenge. A concurrent handle change returns <code>409</code>, a database write failure returns <code>500</code>, and an active cooldown returns <code>429</code>. See <a href="#provider-errors">provider errors</a> for upstream failures.</p>
         </article>
       </section>
 

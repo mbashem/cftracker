@@ -24,6 +24,7 @@ const (
 	failedToUpdateCFHandle          API_MESSAGE = "Failed to update CF Handle"
 	cfHandleUpdated                 API_MESSAGE = "CF Handle updated"
 	userAlreadyVerified             API_MESSAGE = "User is already verified"
+	missingCFHandle                 API_MESSAGE = "Select a Codeforces handle before verifying."
 	failedToGenerateToken           API_MESSAGE = "Failed to generate token"
 	failedToCreateCodeforcesRequest API_MESSAGE = "Failed to make request object"
 	failedToCallCodeforces          API_MESSAGE = "Failed to make request to CF"
@@ -151,6 +152,10 @@ func (api *API) GetCFVerificationToken(context *gin.Context) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": userAlreadyVerified})
 		return
 	}
+	if strings.TrimSpace(user.CFHandle) == "" {
+		context.JSON(http.StatusBadRequest, gin.H{"error": missingCFHandle})
+		return
+	}
 
 	token, err := api.tokens.GetOrCreateToken(id, user.CFHandle, time.Hour, func() (string, error) {
 		return api.generateToken(9)
@@ -175,7 +180,16 @@ func (api *API) VerifyCFVerificationToken(context *gin.Context) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": userAlreadyVerified})
 		return
 	}
+	if strings.TrimSpace(user.CFHandle) == "" {
+		context.JSON(http.StatusBadRequest, gin.H{"error": missingCFHandle})
+		return
+	}
 
+	challenge, found := api.tokens.GetToken(id, user.CFHandle)
+	if !found {
+		context.JSON(http.StatusBadRequest, gin.H{"error": invalidVerificationToken})
+		return
+	}
 	if !api.allowCodeforces(context) {
 		return
 	}
@@ -188,8 +202,9 @@ func (api *API) VerifyCFVerificationToken(context *gin.Context) {
 		return
 	}
 
+	// The challenge can expire or be replaced while the provider request is in flight.
 	storedToken, found := api.tokens.GetToken(id, user.CFHandle)
-	if !found || storedToken != verificationValue {
+	if !found || storedToken != challenge || storedToken != verificationValue {
 		context.JSON(http.StatusBadRequest, gin.H{"error": invalidVerificationToken})
 		return
 	}

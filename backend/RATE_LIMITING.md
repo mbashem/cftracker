@@ -108,7 +108,7 @@ User routes add `/user` to the protected group; list routes add `/lists`. Featur
 | `PATCH /api/v1/lists/:listId/item/:itemId` | General + write |
 | `GET /health/live`, `GET /health/ready` | Exempt |
 
-The verification endpoint uses GET today, so it consumes no write allowance. Its external work is still protected by the stricter Codeforces policy.
+The verification endpoint uses POST and consumes the write allowance. Calls to Codeforces also consume the shared Codeforces allowance.
 
 ## How the allowance is calculated
 
@@ -138,7 +138,7 @@ The Codeforces bucket has capacity one and replenishes over `CODEFORCES_COOLDOWN
 
 Both qualifying operations use the same user identity and policy:
 
-1. Verification reads the selected user state and rejects already-verified users before checking the allowance. It checks the allowance immediately before `GetVerificationValue`.
+1. Verification rejects already-verified users and requires a selected handle and an unexpired challenge before checking the Codeforces allowance. It checks that allowance immediately before `GetVerificationValue`.
 2. Handle selection checks the allowance immediately before `GetCurrentHandle` when a nonempty previously verified handle differs from the requested handle, ignoring case.
 
 Challenge generation, invalid input, failed user reads, and handle changes requiring no provider request do not consume the Codeforces allowance. They can still consume general/write allowances.

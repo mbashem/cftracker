@@ -229,10 +229,10 @@ All four routes can return `401 {"error":"Unauthorized"}` before the handler run
 | --- | --- | --- | --- |
 | `GET /api/v1/user/profile` | None | `200 {"user": User}` | No additional handler-specific errors. |
 | `PUT /api/v1/user/cfhandle` | `{"cf_handle":"tourist"}` | `200 {"message":"CF Handle updated"}` | `400` invalid body/handle; `409` stale handles; `500` database write; provider errors below. |
-| `GET /api/v1/user/cfverification-token` | None; selected handle is read from the database. | `200 {"token":"9-character challenge"}` | `400` already verified; `500` token generation failure. |
-| `POST /api/v1/user/verify-cftoken` | None; reads the challenge and selected handle server-side. | `200 {"message":"User verified"}` | `400` already verified or invalid/expired/missing token; `409` stale handles; `500` database write; provider errors below. |
+| `GET /api/v1/user/cfverification-token` | None. Requires a selected handle. | `200 {"token":"9-character challenge"}` | `400` no selected handle or already verified. `500` token generation failure. |
+| `POST /api/v1/user/verify-cftoken` | None. Requires a selected handle and an active challenge. | `200 {"message":"User verified"}` | `400` no selected handle, already verified, or invalid, expired, or missing token. `409` stale handles. `500` database write failure. See provider errors below. |
 
-Handle input is required, limited to 255 characters by binding validation, then trimmed; whitespace-only values and semicolons are rejected. With no stored proof, selecting a handle does not call Codeforces or establish that the account exists. The challenge endpoint currently does not reject an empty selected handle; clients should select a handle first.
+Handle input is required, limited to 255 characters, and then trimmed. Whitespace-only values and semicolons are rejected. With no stored proof, selecting a handle does not call Codeforces or establish that the account exists. Verification checks the stored challenge before consuming the Codeforces cooldown and checks it again before saving the result.
 
 Codeforces provider errors map to these responses on either historical lookup or ownership verification:
 
@@ -409,11 +409,12 @@ sequenceDiagram
     Client->>API: POST /api/v1/user/verify-cftoken
     API->>DB: Read current selected and verified handles
     DB-->>API: User snapshot
+    API->>Tokens: Require an unexpired challenge before checking the cooldown
     API->>CF: user.info selected handle, checkHistoricHandles=false
     CF-->>API: Handle and firstName
-    API->>Tokens: Get unexpired token for snapshot user and handle
+    API->>Tokens: Recheck the challenge for the same user and handle
     Tokens-->>API: Stored token or missing
-    alt Missing, expired, or firstName differs
+    alt Missing, expired, replaced, or firstName differs
         API-->>Client: 400 Invalid token
     else Token matches
         API->>DB: Set verified handle if both snapshot handles still match
