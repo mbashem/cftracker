@@ -266,9 +266,10 @@ The script performs the following sequence:
 3. Upload to a fresh home-directory folder and verify/install the new release at
    `/srv/cftracker/releases/<release>` without replacing an older release.
 4. Export PostgreSQL directly into a protected local `.partial` archive and stream
-   it back into the container for `pg_restore --list` inspection. Complete the
-   local filename only after both operations succeed; no database dump is saved
-   on the VPS and local PostgreSQL tools are unnecessary.
+   it back into the container for `pg_restore --exit-on-error --file=/dev/null`.
+   This reads the schema and data to generate and discard the restore SQL.
+   Complete the local filename only after both operations succeed. No database
+   dump is saved on the VPS and local PostgreSQL tools are unnecessary.
 5. Invoke `server.sh deploy --local-backup-confirmed` only after local archive
    validation, then verify the expected image, unchanged PostgreSQL identity,
    NGINX configuration, HTTP redirect, and public IPv4 HTTPS readiness.
@@ -286,10 +287,9 @@ inspect the error rather than blindly retrying or deleting earlier backups.
 
 Launching this command authorizes the complete update. API replacement can briefly
 interrupt requests. It does not run `init`, rotate credentials, change DNS/TLS,
-delete previous images/releases, restore data, or roll back automatically. Archive
-listing is not a restore test. Browser login/list smoke tests, published IPv6,
-and renewal checks remain separate. Frontend/Netlify deployment and browser opt-in
-are not part of this backend command.
+delete previous images/releases, restore data, or roll back automatically. The
+archive read check generates SQL without executing it. Browser login/list smoke tests, published IPv6,
+and renewal checks remain separate. Frontend/Netlify deployment is not part of this backend command.
 
 ### Guided or manual updates
 
@@ -337,20 +337,23 @@ Replace the release name and SSH placeholders consistently.
     > "$backup.partial"
   test -s "$backup.partial"
   ssh -T -o BatchMode=yes DEPLOY_USER@VPS_HOST \
-    'sudo -n docker exec -i cftracker-postgres-1 pg_restore --list >/dev/null' \
+    'sudo -n docker exec -i cftracker-postgres-1 pg_restore --exit-on-error --file=/dev/null' \
     < "$backup.partial"
   ln "$backup.partial" "$backup"
   rm "$backup.partial"
-  printf 'Verified local archive: %s\n' "$backup"
+  printf 'Local backup passed the archive read check: %s\n' "$backup"
 )
 ```
 
 This refuses existing output files and keeps a failed dump named `.partial`.
 The completed name is created only after dump success and archive validation.
 If any command fails, stop: do not deploy or treat a partial archive as a backup.
-Archive listing checks format/readability; periodically test an actual restore
-into a separate disposable database too. Dumps contain sensitive data and are
-not encrypted by `pg_dump`; protect the computer and its backup storage.
+The read check can detect unreadable archive data. To test that the SQL actually
+loads, restore a backup into a separate disposable database periodically. Before
+a significant migration, test the exact backup you intend to rely on in that
+isolated environment. Use `pg_restore --exit-on-error` for the test and verify
+that the restored schema and key data queries succeed. Protect local dumps and
+backup storage because dumps contain sensitive data.
 
 For a first installation only, PostgreSQL must already be initialized/running
 before dumping. After creating configuration, install `init-app-role.sql` at
@@ -359,7 +362,7 @@ PostgreSQL with `sudo docker compose up -d --wait postgres`. Do not recreate or
 reinitialize a database containing retained data. Existing installations skip this
 bootstrap step.
 
-### Deploy using the verified local backup
+### Deploy after backup validation
 
 Only after the local backup succeeds, run **on the VPS**, inside the new release:
 
@@ -508,7 +511,6 @@ Set Netlify build environment and redeploy:
 
 ```dotenv
 VITE_BACKEND_API_URL=https://api.example.com/api
-VITE_IS_BACKEND_AVAILABLE=true
 ```
 
 The frontend adds `/v1`. Add the custom frontend domain through Netlify before

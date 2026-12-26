@@ -4,7 +4,7 @@
 <rect width="1200" height="670" fill="#f8fafc"/>
 <g font-family="sans-serif">
 <text x="100" y="42" font-size="26" font-weight="700" fill="#0f172a">CFTracker · project growth</text>
-<text x="100" y="68" font-size="13" fill="#475569">Six-month main history + preserved branch snapshots · non-JSON code lines</text>
+<text x="100" y="68" font-size="13" fill="#475569">Six-month main history, merge milestones, and branch snapshots · non-JSON code lines</text>
 <line x1="100" y1="105" x2="128" y2="105" stroke="#2563eb" stroke-width="3"/>
 <text x="138" y="110" font-size="14" fill="#0f172a">Normal code</text>
 <line x1="340" y1="105" x2="368" y2="105" stroke="#0d9488" stroke-width="3"/>
@@ -14,81 +14,84 @@
 <line x1="100" y1="535.0" x2="980" y2="535.0" stroke="#e2e8f0"/>
 <text x="88" y="539.0" text-anchor="end" font-size="12" fill="#64748b">0</text>
 <line x1="100" y1="459.0" x2="980" y2="459.0" stroke="#e2e8f0"/>
-<text x="88" y="463.0" text-anchor="end" font-size="12" fill="#64748b">10,019</text>
+<text x="88" y="463.0" text-anchor="end" font-size="12" fill="#64748b">10,578</text>
 <line x1="100" y1="383.0" x2="980" y2="383.0" stroke="#e2e8f0"/>
-<text x="88" y="387.0" text-anchor="end" font-size="12" fill="#64748b">20,038</text>
+<text x="88" y="387.0" text-anchor="end" font-size="12" fill="#64748b">21,155</text>
 <line x1="100" y1="307.0" x2="980" y2="307.0" stroke="#e2e8f0"/>
-<text x="88" y="311.0" text-anchor="end" font-size="12" fill="#64748b">30,056</text>
+<text x="88" y="311.0" text-anchor="end" font-size="12" fill="#64748b">31,733</text>
 <line x1="100" y1="231.0" x2="980" y2="231.0" stroke="#e2e8f0"/>
-<text x="88" y="235.0" text-anchor="end" font-size="12" fill="#64748b">40,075</text>
+<text x="88" y="235.0" text-anchor="end" font-size="12" fill="#64748b">42,311</text>
 <line x1="100" y1="155.0" x2="980" y2="155.0" stroke="#e2e8f0"/>
-<text x="88" y="159.0" text-anchor="end" font-size="12" fill="#64748b">50,094</text>
-<polyline points="100.0,533.8 174.8,510.4 250.8,507.4 325.6,507.4 401.6,506.9 476.4,507.1 552.4,496.4 627.6,487.0 703.6,471.6 778.4,471.6 854.4,452.0 929.2,441.3 942.4,424.1 942.8,412.5 955.6,395.6 955.6,394.0 966.8,362.4 980.0,336.9" fill="none" stroke="#2563eb" stroke-width="3"/>
-<circle cx="100.0" cy="533.8" r="4" fill="#2563eb"><title>2021-02-01 · main · a450d15 · Normal code: 155</title></circle>
-<circle cx="174.8" cy="510.4" r="4" fill="#2563eb"><title>2021-08-01 · main · a3c2907 · Normal code: 3,240</title></circle>
-<circle cx="250.8" cy="507.4" r="4" fill="#2563eb"><title>2022-02-01 · main · 0ceeb36 · Normal code: 3,635</title></circle>
-<circle cx="325.6" cy="507.4" r="4" fill="#2563eb"><title>2022-08-01 · main · 731ee5b · Normal code: 3,644</title></circle>
-<circle cx="401.6" cy="506.9" r="4" fill="#2563eb"><title>2023-02-01 · main · ed716c3 · Normal code: 3,699</title></circle>
-<circle cx="476.4" cy="507.1" r="4" fill="#2563eb"><title>2023-08-01 · main · 3872091 · Normal code: 3,676</title></circle>
-<circle cx="552.4" cy="496.4" r="4" fill="#2563eb"><title>2024-02-01 · main · 44efdba · Normal code: 5,093</title></circle>
-<circle cx="627.6" cy="487.0" r="4" fill="#2563eb"><title>2024-08-01 · main · 2bf42bb · Normal code: 6,331</title></circle>
-<circle cx="703.6" cy="471.6" r="4" fill="#2563eb"><title>2025-02-01 · main · 0ce7e5b · Normal code: 8,364</title></circle>
-<circle cx="778.4" cy="471.6" r="4" fill="#2563eb"><title>2025-08-01 · main · f33f074 · Normal code: 8,364</title></circle>
-<circle cx="854.4" cy="452.0" r="4" fill="#2563eb"><title>2026-02-01 · main · 3853b64 · Normal code: 10,938</title></circle>
-<circle cx="929.2" cy="441.3" r="4" fill="#2563eb"><title>2026-08-01 · main · 9829286 · Normal code: 12,355</title></circle>
-<circle cx="942.4" cy="424.1" r="4" fill="#2563eb"><title>2026-09-02 · main · 98b5f23 · Normal code: 14,619</title></circle>
-<circle cx="942.8" cy="412.5" r="4" fill="#2563eb"><title>2026-09-03 · dev · f1b9c62 · Normal code: 16,154</title></circle>
-<circle cx="955.6" cy="395.6" r="4" fill="#2563eb"><title>2026-10-04 · dev · 61c684e · Normal code: 18,375</title></circle>
-<circle cx="955.6" cy="394.0" r="4" fill="#2563eb"><title>2026-10-04 · dev · 9fc7221 · Normal code: 18,586</title></circle>
-<circle cx="966.8" cy="362.4" r="4" fill="#2563eb"><title>2026-10-31 · feat/versioned-api-production-deployment · 74c051c · Normal code: 22,751</title></circle>
-<circle cx="980.0" cy="336.9" r="4" fill="#2563eb"><title>2026-12-02 · feature/list-practice-records · 36ee4d6 · Normal code: 26,117</title></circle>
-<text x="992" y="341.9" font-size="14" font-weight="700" fill="#2563eb">26,117</text>
-<polyline points="100.0,534.9 174.8,534.9 250.8,534.9 325.6,534.9 401.6,534.9 476.4,534.9 552.4,534.9 627.6,534.9 703.6,534.9 778.4,534.9 854.4,534.9 929.2,535.0 942.4,506.0 942.8,497.4 955.6,479.8 955.6,460.7 966.8,428.3 980.0,402.7" fill="none" stroke="#0d9488" stroke-width="3"/>
+<text x="88" y="159.0" text-anchor="end" font-size="12" fill="#64748b">52,888</text>
+<polyline points="100.0,533.9 173.9,511.7 249.1,508.9 323.1,508.8 398.2,508.4 472.2,508.6 547.4,498.4 621.7,489.5 696.9,474.9 770.8,474.9 846.0,456.4 919.9,446.2 933.0,430.0 933.8,418.8 946.1,400.4 957.5,372.7 971.0,347.3 977.5,336.3 980.0,335.6" fill="none" stroke="#2563eb" stroke-width="3"/>
+<circle cx="100.0" cy="533.9" r="4" fill="#2563eb"><title>2021-02-01 · main · a450d15 · Normal code: 155</title></circle>
+<circle cx="173.9" cy="511.7" r="4" fill="#2563eb"><title>2021-08-01 · main · a3c2907 · Normal code: 3,240</title></circle>
+<circle cx="249.1" cy="508.9" r="4" fill="#2563eb"><title>2022-02-01 · main · 0ceeb36 · Normal code: 3,635</title></circle>
+<circle cx="323.1" cy="508.8" r="4" fill="#2563eb"><title>2022-08-01 · main · 731ee5b · Normal code: 3,644</title></circle>
+<circle cx="398.2" cy="508.4" r="4" fill="#2563eb"><title>2023-02-01 · main · ed716c3 · Normal code: 3,699</title></circle>
+<circle cx="472.2" cy="508.6" r="4" fill="#2563eb"><title>2023-08-01 · main · 3872091 · Normal code: 3,676</title></circle>
+<circle cx="547.4" cy="498.4" r="4" fill="#2563eb"><title>2024-02-01 · main · 44efdba · Normal code: 5,093</title></circle>
+<circle cx="621.7" cy="489.5" r="4" fill="#2563eb"><title>2024-08-01 · main · 2bf42bb · Normal code: 6,331</title></circle>
+<circle cx="696.9" cy="474.9" r="4" fill="#2563eb"><title>2025-02-01 · main · 0ce7e5b · Normal code: 8,364</title></circle>
+<circle cx="770.8" cy="474.9" r="4" fill="#2563eb"><title>2025-08-01 · main · f33f074 · Normal code: 8,364</title></circle>
+<circle cx="846.0" cy="456.4" r="4" fill="#2563eb"><title>2026-02-01 · main · 3853b64 · Normal code: 10,938</title></circle>
+<circle cx="919.9" cy="446.2" r="4" fill="#2563eb"><title>2026-08-01 · main · 9829286 · Normal code: 12,355</title></circle>
+<circle cx="933.0" cy="430.0" r="4" fill="#2563eb"><title>2026-09-02 · main · 98b5f23 · Normal code: 14,619</title></circle>
+<circle cx="933.8" cy="418.8" r="4" fill="#2563eb"><title>2026-09-04 · main · f29aafa · Normal code: 16,174</title></circle>
+<circle cx="946.1" cy="400.4" r="4" fill="#2563eb"><title>2026-10-04 · main · 577578a · Normal code: 18,737</title></circle>
+<circle cx="957.5" cy="372.7" r="4" fill="#2563eb"><title>2026-11-01 · main · 8dbd688 · Normal code: 22,584</title></circle>
+<circle cx="971.0" cy="347.3" r="4" fill="#2563eb"><title>2026-12-04 · main · 1a67bc6 · Normal code: 26,123</title></circle>
+<circle cx="977.5" cy="336.3" r="4" fill="#2563eb"><title>2026-12-20 · main · f366b3b · Normal code: 27,655</title></circle>
+<circle cx="980.0" cy="335.6" r="4" fill="#2563eb"><title>2026-12-26 · feat/public-lists · ecf2c63 · Normal code: 27,757</title></circle>
+<text x="992" y="340.6" font-size="14" font-weight="700" fill="#2563eb">27,757</text>
+<polyline points="100.0,534.9 173.9,534.9 249.1,534.9 323.1,534.9 398.2,534.9 472.2,534.9 547.4,534.9 621.7,534.9 696.9,534.9 770.8,534.9 846.0,534.9 919.9,535.0 933.0,507.5 933.8,499.2 946.1,464.7 957.5,432.6 971.0,409.9 977.5,405.4 980.0,404.0" fill="none" stroke="#0d9488" stroke-width="3"/>
 <circle cx="100.0" cy="534.9" r="4" fill="#0d9488"><title>2021-02-01 · main · a450d15 · Test code: 7</title></circle>
-<circle cx="174.8" cy="534.9" r="4" fill="#0d9488"><title>2021-08-01 · main · a3c2907 · Test code: 7</title></circle>
-<circle cx="250.8" cy="534.9" r="4" fill="#0d9488"><title>2022-02-01 · main · 0ceeb36 · Test code: 7</title></circle>
-<circle cx="325.6" cy="534.9" r="4" fill="#0d9488"><title>2022-08-01 · main · 731ee5b · Test code: 7</title></circle>
-<circle cx="401.6" cy="534.9" r="4" fill="#0d9488"><title>2023-02-01 · main · ed716c3 · Test code: 7</title></circle>
-<circle cx="476.4" cy="534.9" r="4" fill="#0d9488"><title>2023-08-01 · main · 3872091 · Test code: 7</title></circle>
-<circle cx="552.4" cy="534.9" r="4" fill="#0d9488"><title>2024-02-01 · main · 44efdba · Test code: 7</title></circle>
-<circle cx="627.6" cy="534.9" r="4" fill="#0d9488"><title>2024-08-01 · main · 2bf42bb · Test code: 7</title></circle>
-<circle cx="703.6" cy="534.9" r="4" fill="#0d9488"><title>2025-02-01 · main · 0ce7e5b · Test code: 7</title></circle>
-<circle cx="778.4" cy="534.9" r="4" fill="#0d9488"><title>2025-08-01 · main · f33f074 · Test code: 7</title></circle>
-<circle cx="854.4" cy="534.9" r="4" fill="#0d9488"><title>2026-02-01 · main · 3853b64 · Test code: 7</title></circle>
-<circle cx="929.2" cy="535.0" r="4" fill="#0d9488"><title>2026-08-01 · main · 9829286 · Test code: 0</title></circle>
-<circle cx="942.4" cy="506.0" r="4" fill="#0d9488"><title>2026-09-02 · main · 98b5f23 · Test code: 3,827</title></circle>
-<circle cx="942.8" cy="497.4" r="4" fill="#0d9488"><title>2026-09-03 · dev · f1b9c62 · Test code: 4,952</title></circle>
-<circle cx="955.6" cy="479.8" r="4" fill="#0d9488"><title>2026-10-04 · dev · 61c684e · Test code: 7,276</title></circle>
-<circle cx="955.6" cy="460.7" r="4" fill="#0d9488"><title>2026-10-04 · dev · 9fc7221 · Test code: 9,790</title></circle>
-<circle cx="966.8" cy="428.3" r="4" fill="#0d9488"><title>2026-10-31 · feat/versioned-api-production-deployment · 74c051c · Test code: 14,060</title></circle>
-<circle cx="980.0" cy="402.7" r="4" fill="#0d9488"><title>2026-12-02 · feature/list-practice-records · 36ee4d6 · Test code: 17,443</title></circle>
-<text x="992" y="407.7" font-size="14" font-weight="700" fill="#0d9488">17,443</text>
-<polyline points="100.0,533.8 174.8,510.4 250.8,507.4 325.6,507.3 401.6,506.9 476.4,507.1 552.4,496.3 627.6,486.9 703.6,471.5 778.4,471.5 854.4,452.0 929.2,441.3 942.4,395.1 942.8,374.9 955.6,340.4 955.6,319.7 966.8,255.8 980.0,204.6" fill="none" stroke="#7c3aed" stroke-width="3"/>
+<circle cx="173.9" cy="534.9" r="4" fill="#0d9488"><title>2021-08-01 · main · a3c2907 · Test code: 7</title></circle>
+<circle cx="249.1" cy="534.9" r="4" fill="#0d9488"><title>2022-02-01 · main · 0ceeb36 · Test code: 7</title></circle>
+<circle cx="323.1" cy="534.9" r="4" fill="#0d9488"><title>2022-08-01 · main · 731ee5b · Test code: 7</title></circle>
+<circle cx="398.2" cy="534.9" r="4" fill="#0d9488"><title>2023-02-01 · main · ed716c3 · Test code: 7</title></circle>
+<circle cx="472.2" cy="534.9" r="4" fill="#0d9488"><title>2023-08-01 · main · 3872091 · Test code: 7</title></circle>
+<circle cx="547.4" cy="534.9" r="4" fill="#0d9488"><title>2024-02-01 · main · 44efdba · Test code: 7</title></circle>
+<circle cx="621.7" cy="534.9" r="4" fill="#0d9488"><title>2024-08-01 · main · 2bf42bb · Test code: 7</title></circle>
+<circle cx="696.9" cy="534.9" r="4" fill="#0d9488"><title>2025-02-01 · main · 0ce7e5b · Test code: 7</title></circle>
+<circle cx="770.8" cy="534.9" r="4" fill="#0d9488"><title>2025-08-01 · main · f33f074 · Test code: 7</title></circle>
+<circle cx="846.0" cy="534.9" r="4" fill="#0d9488"><title>2026-02-01 · main · 3853b64 · Test code: 7</title></circle>
+<circle cx="919.9" cy="535.0" r="4" fill="#0d9488"><title>2026-08-01 · main · 9829286 · Test code: 0</title></circle>
+<circle cx="933.0" cy="507.5" r="4" fill="#0d9488"><title>2026-09-02 · main · 98b5f23 · Test code: 3,827</title></circle>
+<circle cx="933.8" cy="499.2" r="4" fill="#0d9488"><title>2026-09-04 · main · f29aafa · Test code: 4,980</title></circle>
+<circle cx="946.1" cy="464.7" r="4" fill="#0d9488"><title>2026-10-04 · main · 577578a · Test code: 9,790</title></circle>
+<circle cx="957.5" cy="432.6" r="4" fill="#0d9488"><title>2026-11-01 · main · 8dbd688 · Test code: 14,248</title></circle>
+<circle cx="971.0" cy="409.9" r="4" fill="#0d9488"><title>2026-12-04 · main · 1a67bc6 · Test code: 17,405</title></circle>
+<circle cx="977.5" cy="405.4" r="4" fill="#0d9488"><title>2026-12-20 · main · f366b3b · Test code: 18,036</title></circle>
+<circle cx="980.0" cy="404.0" r="4" fill="#0d9488"><title>2026-12-26 · feat/public-lists · ecf2c63 · Test code: 18,233</title></circle>
+<text x="992" y="409.0" font-size="14" font-weight="700" fill="#0d9488">18,233</text>
+<polyline points="100.0,533.8 173.9,511.7 249.1,508.8 323.1,508.8 398.2,508.4 472.2,508.5 547.4,498.4 621.7,489.5 696.9,474.9 770.8,474.9 846.0,456.4 919.9,446.2 933.0,402.5 933.8,383.0 946.1,330.0 957.5,270.4 971.0,222.3 977.5,206.7 980.0,204.6" fill="none" stroke="#7c3aed" stroke-width="3"/>
 <circle cx="100.0" cy="533.8" r="4" fill="#7c3aed"><title>2021-02-01 · main · a450d15 · Overall: 162</title></circle>
-<circle cx="174.8" cy="510.4" r="4" fill="#7c3aed"><title>2021-08-01 · main · a3c2907 · Overall: 3,247</title></circle>
-<circle cx="250.8" cy="507.4" r="4" fill="#7c3aed"><title>2022-02-01 · main · 0ceeb36 · Overall: 3,642</title></circle>
-<circle cx="325.6" cy="507.3" r="4" fill="#7c3aed"><title>2022-08-01 · main · 731ee5b · Overall: 3,651</title></circle>
-<circle cx="401.6" cy="506.9" r="4" fill="#7c3aed"><title>2023-02-01 · main · ed716c3 · Overall: 3,706</title></circle>
-<circle cx="476.4" cy="507.1" r="4" fill="#7c3aed"><title>2023-08-01 · main · 3872091 · Overall: 3,683</title></circle>
-<circle cx="552.4" cy="496.3" r="4" fill="#7c3aed"><title>2024-02-01 · main · 44efdba · Overall: 5,100</title></circle>
-<circle cx="627.6" cy="486.9" r="4" fill="#7c3aed"><title>2024-08-01 · main · 2bf42bb · Overall: 6,338</title></circle>
-<circle cx="703.6" cy="471.5" r="4" fill="#7c3aed"><title>2025-02-01 · main · 0ce7e5b · Overall: 8,371</title></circle>
-<circle cx="778.4" cy="471.5" r="4" fill="#7c3aed"><title>2025-08-01 · main · f33f074 · Overall: 8,371</title></circle>
-<circle cx="854.4" cy="452.0" r="4" fill="#7c3aed"><title>2026-02-01 · main · 3853b64 · Overall: 10,945</title></circle>
-<circle cx="929.2" cy="441.3" r="4" fill="#7c3aed"><title>2026-08-01 · main · 9829286 · Overall: 12,355</title></circle>
-<circle cx="942.4" cy="395.1" r="4" fill="#7c3aed"><title>2026-09-02 · main · 98b5f23 · Overall: 18,446</title></circle>
-<circle cx="942.8" cy="374.9" r="4" fill="#7c3aed"><title>2026-09-03 · dev · f1b9c62 · Overall: 21,106</title></circle>
-<circle cx="955.6" cy="340.4" r="4" fill="#7c3aed"><title>2026-10-04 · dev · 61c684e · Overall: 25,651</title></circle>
-<circle cx="955.6" cy="319.7" r="4" fill="#7c3aed"><title>2026-10-04 · dev · 9fc7221 · Overall: 28,376</title></circle>
-<circle cx="966.8" cy="255.8" r="4" fill="#7c3aed"><title>2026-10-31 · feat/versioned-api-production-deployment · 74c051c · Overall: 36,811</title></circle>
-<circle cx="980.0" cy="204.6" r="4" fill="#7c3aed"><title>2026-12-02 · feature/list-practice-records · 36ee4d6 · Overall: 43,560</title></circle>
-<text x="992" y="209.6" font-size="14" font-weight="700" fill="#7c3aed">43,560</text>
+<circle cx="173.9" cy="511.7" r="4" fill="#7c3aed"><title>2021-08-01 · main · a3c2907 · Overall: 3,247</title></circle>
+<circle cx="249.1" cy="508.8" r="4" fill="#7c3aed"><title>2022-02-01 · main · 0ceeb36 · Overall: 3,642</title></circle>
+<circle cx="323.1" cy="508.8" r="4" fill="#7c3aed"><title>2022-08-01 · main · 731ee5b · Overall: 3,651</title></circle>
+<circle cx="398.2" cy="508.4" r="4" fill="#7c3aed"><title>2023-02-01 · main · ed716c3 · Overall: 3,706</title></circle>
+<circle cx="472.2" cy="508.5" r="4" fill="#7c3aed"><title>2023-08-01 · main · 3872091 · Overall: 3,683</title></circle>
+<circle cx="547.4" cy="498.4" r="4" fill="#7c3aed"><title>2024-02-01 · main · 44efdba · Overall: 5,100</title></circle>
+<circle cx="621.7" cy="489.5" r="4" fill="#7c3aed"><title>2024-08-01 · main · 2bf42bb · Overall: 6,338</title></circle>
+<circle cx="696.9" cy="474.9" r="4" fill="#7c3aed"><title>2025-02-01 · main · 0ce7e5b · Overall: 8,371</title></circle>
+<circle cx="770.8" cy="474.9" r="4" fill="#7c3aed"><title>2025-08-01 · main · f33f074 · Overall: 8,371</title></circle>
+<circle cx="846.0" cy="456.4" r="4" fill="#7c3aed"><title>2026-02-01 · main · 3853b64 · Overall: 10,945</title></circle>
+<circle cx="919.9" cy="446.2" r="4" fill="#7c3aed"><title>2026-08-01 · main · 9829286 · Overall: 12,355</title></circle>
+<circle cx="933.0" cy="402.5" r="4" fill="#7c3aed"><title>2026-09-02 · main · 98b5f23 · Overall: 18,446</title></circle>
+<circle cx="933.8" cy="383.0" r="4" fill="#7c3aed"><title>2026-09-04 · main · f29aafa · Overall: 21,154</title></circle>
+<circle cx="946.1" cy="330.0" r="4" fill="#7c3aed"><title>2026-10-04 · main · 577578a · Overall: 28,527</title></circle>
+<circle cx="957.5" cy="270.4" r="4" fill="#7c3aed"><title>2026-11-01 · main · 8dbd688 · Overall: 36,832</title></circle>
+<circle cx="971.0" cy="222.3" r="4" fill="#7c3aed"><title>2026-12-04 · main · 1a67bc6 · Overall: 43,528</title></circle>
+<circle cx="977.5" cy="206.7" r="4" fill="#7c3aed"><title>2026-12-20 · main · f366b3b · Overall: 45,691</title></circle>
+<circle cx="980.0" cy="204.6" r="4" fill="#7c3aed"><title>2026-12-26 · feat/public-lists · ecf2c63 · Overall: 45,990</title></circle>
+<text x="992" y="209.6" font-size="14" font-weight="700" fill="#7c3aed">45,990</text>
 <text x="100.0" y="559" text-anchor="middle" font-size="12" fill="#64748b">2021</text>
-<text x="238.0" y="559" text-anchor="middle" font-size="12" fill="#64748b">2022</text>
-<text x="388.8" y="559" text-anchor="middle" font-size="12" fill="#64748b">2023</text>
-<text x="539.6" y="559" text-anchor="middle" font-size="12" fill="#64748b">2024</text>
-<text x="690.8" y="559" text-anchor="middle" font-size="12" fill="#64748b">2025</text>
-<text x="841.6" y="559" text-anchor="middle" font-size="12" fill="#64748b">2026</text>
-<text x="100" y="600" font-size="13" fill="#475569">Latest recorded: 2026-12-02 · feature/list-practice-records · 36ee4d6 (committed files only)</text>
+<text x="236.5" y="559" text-anchor="middle" font-size="12" fill="#64748b">2022</text>
+<text x="385.6" y="559" text-anchor="middle" font-size="12" fill="#64748b">2023</text>
+<text x="534.7" y="559" text-anchor="middle" font-size="12" fill="#64748b">2024</text>
+<text x="684.2" y="559" text-anchor="middle" font-size="12" fill="#64748b">2025</text>
+<text x="833.3" y="559" text-anchor="middle" font-size="12" fill="#64748b">2026</text>
+<text x="100" y="600" font-size="13" fill="#475569">Latest recorded: 2026-12-26 · feat/public-lists · ecf2c63 (committed files only)</text>
 <text x="100" y="624" font-size="12" fill="#64748b">Overall = normal + tests · tests include test directories, support, and named test files</text>
 <text x="100" y="646" font-size="12" fill="#64748b">Measured with cloc · excludes JSON, .git, node_modules, dist, build · time-proportional x-axis</text></g></svg>

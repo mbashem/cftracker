@@ -39,11 +39,11 @@ func TestCodeforcesOwnershipWorkflowIntegration(t *testing.T) {
 		expectedVerified string
 	}{
 		{
-			name: "ownership challenge stores the checked handle", method: http.MethodGet, path: "/verify-cftoken",
+			name: "ownership challenge stores the checked handle", method: http.MethodPost, path: "/verify-cftoken",
 			expectedStatus: http.StatusOK, expectedHandle: originalHandle, expectedVerified: originalHandle,
 		},
 		{
-			name: "old ownership proof cannot verify a concurrently selected account", method: http.MethodGet, path: "/verify-cftoken",
+			name: "old ownership proof cannot verify a concurrently selected account", method: http.MethodPost, path: "/verify-cftoken",
 			concurrentHandle: newHandle, expectedStatus: http.StatusConflict, expectedHandle: newHandle,
 		},
 		{
@@ -97,7 +97,7 @@ func TestCodeforcesOwnershipWorkflowIntegration(t *testing.T) {
 				context.Set(middlewares.UserIdKey, user.ID)
 				context.Next()
 			})
-			router.GET("/verify-cftoken", api.VerifyCFVerificationToken)
+			router.POST("/verify-cftoken", api.VerifyCFVerificationToken)
 			router.PUT("/cfhandle", api.UpdateCFHandle)
 			response := httptest.NewRecorder()
 			request := httptest.NewRequest(testCase.method, testCase.path, strings.NewReader(testCase.body))

@@ -229,10 +229,10 @@ All four routes can return `401 {"error":"Unauthorized"}` before the handler run
 | --- | --- | --- | --- |
 | `GET /api/v1/user/profile` | None | `200 {"user": User}` | No additional handler-specific errors. |
 | `PUT /api/v1/user/cfhandle` | `{"cf_handle":"tourist"}` | `200 {"message":"CF Handle updated"}` | `400` invalid body/handle; `409` stale handles; `500` database write; provider errors below. |
-| `GET /api/v1/user/cfverification-token` | None; selected handle is read from the database. | `200 {"token":"9-character challenge"}` | `400` already verified; `500` token generation failure. |
-| `GET /api/v1/user/verify-cftoken` | None; reads the challenge and selected handle server-side. | `200 {"message":"User verified"}` | `400` already verified or invalid/expired/missing token; `409` stale handles; `500` database write; provider errors below. |
+| `GET /api/v1/user/cfverification-token` | None. Requires a selected handle. | `200 {"token":"9-character challenge"}` | `400` no selected handle or already verified. `500` token generation failure. |
+| `POST /api/v1/user/verify-cftoken` | None. Requires a selected handle and an active challenge. | `200 {"message":"User verified"}` | `400` no selected handle, already verified, or invalid, expired, or missing token. `409` stale handles. `500` database write failure. See provider errors below. |
 
-Handle input is required, limited to 255 characters by binding validation, then trimmed; whitespace-only values and semicolons are rejected. With no stored proof, selecting a handle does not call Codeforces or establish that the account exists. The challenge endpoint currently does not reject an empty selected handle; clients should select a handle first.
+Handle input is required, limited to 255 characters, and then trimmed. Whitespace-only values and semicolons are rejected. With no stored proof, selecting a handle does not call Codeforces or establish that the account exists. Verification checks the stored challenge before consuming the Codeforces cooldown and checks it again before saving the result.
 
 Codeforces provider errors map to these responses on either historical lookup or ownership verification:
 
@@ -263,7 +263,7 @@ Every route requires a JWT. For list-specific operations, a missing list and a l
 
 Names are required and trimmed; empty names and names longer than 100 Unicode characters return `400 {"error":"Invalid format"}`. Adding items requires an array of 1–1,000 records with nonempty trimmed problem IDs (maximum 100 Unicode code points). The backend assigns positions; supplied position properties are rejected. The middleware enforces [request body caps](USAGE_LIMITS.md#request-bodies) before JSON decoding and returns `413` for oversized bodies. URL-encode problem IDs when constructing item paths.
 
-Bulk addition skips duplicate problems individually and retains successful insertions, returning duplicate occurrences in `duplicate_problem_ids`. It does not pre-query existing problems. Before any insertion, the locked stored item count plus the complete input length must fit capacity, without discounting duplicates. Otherwise the entire request returns `409`. Admitted batches increment the counter only by rows actually inserted; other failures still roll back the operation. Duplicate list names still produce generic `500` failures below quota. New list items exceeding quota return `409`. Removing an absent item from an existing owned list succeeds. Accounts can hold at most 20 lists, each with at most 1,000 items. Transactional parent-row locks serialize quota checks; account list creation uses a bounded count, while item creation reads the internal `lists.item_count` added by migration 7. Repository additions/removals update that counter in the same transaction as their actual item changes, without triggers. The counter is not part of the list JSON model. Names contain 1–100 Unicode characters after trimming. Reads return full names and complete collections without read-time limits. Collection sizes rely on write-time quotas; existing data and direct SQL/imports must satisfy those invariants and maintain the stored item count. See [usage limits](USAGE_LIMITS.md). Group moves to a shared destination are supported; there is no pagination, problem metadata lookup, or Codeforces ownership requirement for using lists. List IDs are parsed as signed 64-bit integers; zero/negative IDs normally reach the repository and produce `404`.
+Bulk addition skips duplicate problems individually and retains successful insertions, returning duplicate occurrences in `duplicate_problem_ids`. It does not pre-query existing problems. Before any insertion, the locked stored item count plus the complete input length must fit capacity, without discounting duplicates. Otherwise the entire request returns `409`. Admitted batches increment the counter only by rows actually inserted; other failures still roll back the operation. Creating or renaming a list to an existing name in the same account returns `409`. New list items exceeding quota return `409`. Removing an absent item from an existing owned list succeeds. Accounts can hold at most 20 lists, each with at most 1,000 items. Transactional parent-row locks serialize quota checks; account list creation uses a bounded count, while item creation reads the internal `lists.item_count` added by migration 7. Repository additions/removals update that counter in the same transaction as their actual item changes, without triggers. The counter is not part of the list JSON model. Names contain 1–100 Unicode characters after trimming. Reads return full names and complete collections without read-time limits. Collection sizes rely on write-time quotas; existing data and direct SQL/imports must satisfy those invariants and maintain the stored item count. See [usage limits](USAGE_LIMITS.md). Group moves to a shared destination are supported; there is no pagination, problem metadata lookup, or Codeforces ownership requirement for using lists. List IDs are parsed as signed 64-bit integers; zero/negative IDs normally reach the repository and produce `404`.
 
 Add and item PATCH accept nullable `status`, `help_used`, `solved_on`, `time_spent` (active seconds), `notes`, and `difficulty`. Item PATCH builds assignments for supplied fields and explicitly updates `updated_at`. List item responses include the saved `my_rating` via a join on account and problem ID. See [practice records](PRACTICE_RECORDS.md) for validation and storage.
 
@@ -328,19 +328,10 @@ sequenceDiagram
         GitHub-->>Auth: Access token
         Auth->>GitHub: GET /user with access token
         GitHub-->>Auth: GitHub ID, login, email, avatar
-        Auth->>Repo: FindByGitHubID
-        Repo->>DB: SELECT user by github_id
-        DB-->>Repo: User or no row
-        Repo-->>Auth: Lookup result
-        alt First login
-            Auth->>Repo: Save new user
-            Repo->>DB: INSERT user, RETURNING id
-        else Existing user
-            Auth->>Repo: Update GitHub profile fields
-            Repo->>DB: UPDATE username, email, avatar only
-        end
-        DB-->>Repo: Saved user ID
-        Repo-->>Auth: Success
+        Auth->>Repo: UpsertGitHubUser
+        Repo->>DB: Insert by GitHub ID or update only GitHub profile fields
+        DB-->>Repo: Stored user
+        Repo-->>Auth: Stored user
         Auth->>Auth: Sign HS256 JWT with configured lifetime (default seven days)
         Auth-->>Browser: 200 user and JWT
         Browser->>Browser: Convert fields; store authentication state and JWT
@@ -410,22 +401,20 @@ sequenceDiagram
     Client->>API: GET /api/v1/user/cfverification-token
     API->>DB: Read selected and verified handles
     DB-->>API: Unverified user
-    API->>Tokens: Get token for user ID and lowercase handle
-    alt No unexpired token
-        API->>Tokens: Store new nine-character token for one hour
-    end
+    API->>Tokens: Atomically get or create a challenge for user ID and lowercase handle
     Tokens-->>API: Challenge token
     API-->>Client: 200 token
     Client-->>User: Ask user to set Codeforces firstName to token
     User->>CF: Update Settings / Social / First name
-    Client->>API: GET /api/v1/user/verify-cftoken
+    Client->>API: POST /api/v1/user/verify-cftoken
     API->>DB: Read current selected and verified handles
     DB-->>API: User snapshot
+    API->>Tokens: Require an unexpired challenge before checking the cooldown
     API->>CF: user.info selected handle, checkHistoricHandles=false
     CF-->>API: Handle and firstName
-    API->>Tokens: Get unexpired token for snapshot user and handle
+    API->>Tokens: Recheck the challenge for the same user and handle
     Tokens-->>API: Stored token or missing
-    alt Missing, expired, or firstName differs
+    alt Missing, expired, replaced, or firstName differs
         API-->>Client: 400 Invalid token
     else Token matches
         API->>DB: Set verified handle if both snapshot handles still match

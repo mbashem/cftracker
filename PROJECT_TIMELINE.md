@@ -20,13 +20,13 @@ The latest major milestone, delivered across commits `20bc9e4` through `1a656e4`
 
 ## Whole-project growth at six-month intervals
 
-Historical interval points use the latest commit available on the local `origin/main` reference on or before each timestamp. Previously recorded measurements are preserved. The final recorded point measures committed snapshot `36ee4d6` on `feature/list-practice-records`; same-day branch or commit changes append new snapshots while preserving earlier measurements. Rerunning the same date, branch, and commit adds no duplicate. Uncommitted files are excluded. `cloc` excludes JSON and `.git`, `node_modules`, `dist`, and `build`.
+Six-month samples use the latest commit available on the local `origin/main` reference on or before each sample date. Pull request milestones use the commit that landed on `main` and the merge date in Asia/Dhaka. The final point measures committed snapshot `ecf2c63` on `feat/public-lists`. Rerunning the same date, branch, and commit adds no duplicate. Uncommitted files are excluded. `cloc` excludes JSON and `.git`, `node_modules`, `dist`, and `build`.
 
 The chart shows **normal code**, **test code**, and **overall code** on one scale. Overall is normal plus tests. Test code includes files under `test/`, `tests/`, `__tests__/`, and `testdata/`, plus named `*.test.*`, `*.spec.*`, and `*_test.go` files; shared mocks and fixtures within those directories are included. Normal code is every other counted file, including documentation, configuration, and generated sources that `cloc` recognizes. These are code-line counts, not executable coverage locations.
 
 ![Project growth](docs/project-growth.svg)
 
-Code lines grew from 162 to 43,560; counted files grew from 11 to 492. Source: [preserved CSV totals](docs/cloc-main-six-monthly.csv) and [normal/test breakdown](docs/cloc-main-six-monthly-breakdown.csv). The horizontal axis is proportional to elapsed time.
+Code lines grew from 162 to 45,990; counted files grew from 11 to 516. Source: [preserved CSV totals](docs/cloc-main-six-monthly.csv) and [normal/test breakdown](docs/cloc-main-six-monthly-breakdown.csv). The horizontal axis is proportional to elapsed time.
 
 | Timestamp | Branch | Snapshot | Files | Normal code | Test code | Overall code |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
@@ -43,8 +43,9 @@ Code lines grew from 162 to 43,560; counted files grew from 11 to 492. Source: [
 | 2026-02-01 | main | `3853b64` | 194 | 10,938 | 7 | 10,945 |
 | 2026-08-01 | main | `9829286` | 195 | 12,355 | 0 | 12,355 |
 | 2026-09-02 | main | `98b5f23` | 245 | 14,619 | 3,827 | 18,446 |
-| 2026-09-03 | dev | `f1b9c62` | 261 | 16,154 | 4,952 | 21,106 |
-| 2026-10-04 | dev | `61c684e` | 306 | 18,375 | 7,276 | 25,651 |
-| 2026-10-04 | dev | `9fc7221` | 349 | 18,586 | 9,790 | 28,376 |
-| 2026-10-31 | feat/versioned-api-production-deployment | `74c051c` | 424 | 22,751 | 14,060 | 36,811 |
-| 2026-12-02 | feature/list-practice-records | `36ee4d6` | 492 | 26,117 | 17,443 | 43,560 |
+| 2026-09-04 | main | `f29aafa` | 261 | 16,174 | 4,980 | 21,154 |
+| 2026-10-04 | main | `577578a` | 350 | 18,737 | 9,790 | 28,527 |
+| 2026-11-01 | main | `8dbd688` | 428 | 22,584 | 14,248 | 36,832 |
+| 2026-12-04 | main | `1a67bc6` | 491 | 26,123 | 17,405 | 43,528 |
+| 2026-12-20 | main | `f366b3b` | 514 | 27,655 | 18,036 | 45,691 |
+| 2026-12-26 | feat/public-lists | `ecf2c63` | 516 | 27,757 | 18,233 | 45,990 |
