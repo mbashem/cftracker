@@ -1,6 +1,5 @@
-import { useState } from "react";
-import { faFlask } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useId, useState } from "react";
+import ExperimentalBadge from "../common/display/ExperimentalBadge";
 import { AddButton, CloseButton } from "../common/buttons/IconButton";
 import TextInputForm from "../common/forms/TextInputForm";
 
@@ -11,14 +10,14 @@ interface HomeHeaderProps {
 }
 
 function HomeHeader({ handles, onAddHandle, onRemoveHandle }: HomeHeaderProps) {
+  const descriptionId = useId();
   const hasHandles = handles.length > 0;
   const [showHandleInput, setShowHandleInput] = useState(false);
 
   return (
     <header className="mb-4">
-      <h1 className="h2 fw-bold mb-3 d-inline-block position-relative">
-        Home
-        <FontAwesomeIcon icon={faFlask} className="home-title-lab" title="Experimental" />
+      <h1 className="h2 fw-bold mb-3 d-inline-block" aria-describedby={descriptionId}>
+        <ExperimentalBadge experimental descriptionId={descriptionId}>Home</ExperimentalBadge>
       </h1>
       <div className="d-flex flex-wrap align-items-center gap-2">
         {hasHandles ? (

@@ -52,8 +52,28 @@ func (store *VerificationTokenStore) SetToken(userID int64, handle string, token
 func (store *VerificationTokenStore) GetToken(userID int64, handle string) (string, bool) {
 	store.mu.Lock()
 	defer store.mu.Unlock()
-	key := verificationTokenKey{userID, strings.ToLower(handle)}
+	return store.getTokenLocked(verificationTokenKey{userID, strings.ToLower(handle)})
+}
 
+// GetOrCreateToken returns the same unexpired challenge to concurrent callers for one account and handle.
+func (store *VerificationTokenStore) GetOrCreateToken(userID int64, handle string, duration time.Duration, generate func() (string, error)) (string, error) {
+	// Generate a candidate outside the lock and keep any unexpired challenge already stored.
+	token, err := generate()
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	key := verificationTokenKey{userID, strings.ToLower(handle)}
+	if existing, found := store.getTokenLocked(key); found {
+		return existing, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	store.tokens[key] = verificationToken{value: token, expiresAt: time.Now().Add(duration)}
+	return token, nil
+}
+
+// getTokenLocked requires the store mutex because it may delete an expired token.
+func (store *VerificationTokenStore) getTokenLocked(key verificationTokenKey) (string, bool) {
 	token, exists := store.tokens[key]
 	if !exists {
 		return "", false

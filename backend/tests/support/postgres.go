@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+	"github.com/mbashem/cftracker/backend/internal/users"
 )
 
 const (
@@ -69,6 +70,15 @@ func ResetTestDB(t *testing.T, database *sql.DB) {
 	if _, err := database.ExecContext(ctx, `TRUNCATE list_items, lists, users RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("reset test database: %v", err)
 	}
+}
+
+// InsertUserFixture seeds provider and local fields without invoking an OAuth login.
+func InsertUserFixture(ctx context.Context, database *sql.DB, user *users.User) error {
+	return database.QueryRowContext(ctx, `
+		INSERT INTO users (github_id, github_username, email, avatar_url, cf_handle, cf_verified_handle, admin)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		user.GithubID, user.GithubUserName, user.Email, user.AvatarURL,
+		user.CFHandle, user.CFVerifiedHandle, user.Admin).Scan(&user.ID)
 }
 
 func AssertPostgresErrorCode(t *testing.T, err error, expectedCode string) {

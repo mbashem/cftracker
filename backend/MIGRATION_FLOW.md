@@ -99,6 +99,8 @@ go run ./cmd/migration-check
 go run ./cmd/migration-check -database='postgres://...'
 ```
 
+If `schema_migrations` is marked dirty, both checking and `-sync` stop with the migration version before accessing checksums. Inspect the database and determine which migration changes took effect before resuming.
+
 ## Rollbacks
 
 ### Full rollback

@@ -21,6 +21,10 @@ export const userInitialState: UserState = {
   id: 0,
 };
 
+export function selectAuthenticatedUser(userList: UserState): User | undefined {
+  return userList.authenticationStatus === "authenticated" ? userList.user : undefined;
+}
+
 const userSlice = createSlice({
   name: 'user',
   initialState: userInitialState,

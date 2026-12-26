@@ -1,11 +1,11 @@
 import { useLazyAuthenticateQuery, useLazyPrepareGitHubLoginQuery } from "../data/queries/userQuery";
-import { beginAuthentication, errorAuthenticatingUser, removeUser } from "../data/reducers/userSlice";
+import { beginAuthentication, errorAuthenticatingUser, removeUser, selectAuthenticatedUser } from "../data/reducers/userSlice";
 import useUserStore from "../data/hooks/useUserStore";
 import { useAppDispatch } from "../data/store";
 import { validateSession } from "../data/actions/authentication";
 import { useCallback } from "react";
-import { isBackendAccessEnabled } from "../util/backendAccess";
 import { BACKEND_API_URL } from "../util/env";
+import { isBackendAccessEnabled } from "../util/backendAccess";
 
 const failedToStartGitHubLogin = "Unable to start GitHub sign-in. This frontend may not be allowed, or the backend may be unavailable.";
 
@@ -13,7 +13,7 @@ function useUser() {
 	const dispatch = useAppDispatch();
 	const { userList } = useUserStore();
 	const backendEnabled = isBackendAccessEnabled();
-	const user = backendEnabled && userList.authenticationStatus === 'authenticated' ? userList.user : undefined;
+	const user = backendEnabled ? selectAuthenticatedUser(userList) : undefined;
 	const [authenticate] = useLazyAuthenticateQuery();
 	const [prepareLogin, { isFetching: isPreparingLogin }] = useLazyPrepareGitHubLoginQuery();
 

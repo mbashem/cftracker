@@ -6,7 +6,7 @@ export const ENDPOINTS = [
   { id: "profile", group: "Account", method: "GET", path: "/api/v1/user/profile", label: "Get profile" },
   { id: "handle", group: "Account", method: "PUT", path: "/api/v1/user/cfhandle", label: "Select Codeforces handle", body: '{"cf_handle":"tourist"}' },
   { id: "challenge", group: "Account", method: "GET", path: "/api/v1/user/cfverification-token", label: "Get verification challenge" },
-  { id: "verify", group: "Account", method: "GET", path: "/api/v1/user/verify-cftoken", label: "Verify Codeforces ownership" },
+  { id: "verify", group: "Account", method: "POST", path: "/api/v1/user/verify-cftoken", label: "Verify Codeforces ownership" },
   { id: "lists", group: "Lists", method: "GET", path: "/api/v1/lists", label: "Get all lists" },
   { id: "create", group: "Lists", method: "POST", path: "/api/v1/lists", label: "Create a list", body: '{"name":"Practice"}' },
   { id: "list", group: "Lists", method: "GET", path: "/api/v1/lists/:listId", label: "Get list and items" },

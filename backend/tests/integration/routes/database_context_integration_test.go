@@ -121,15 +121,17 @@ func databaseContextOperations(database *sql.DB, fixture databaseContextFixture,
 	listRepository := lists.NewRepository(database, timeout)
 	itemRepository := items.NewRepository(database, timeout)
 	return []databaseContextOperation{
-		{name: "user save", run: func(ctx context.Context) error {
+		{name: "new account upsert", run: func(ctx context.Context) error {
 			user := fixture.user
 			user.GithubID++
-			return userRepository.Save(ctx, &user)
+			_, err := userRepository.UpsertGitHubUser(ctx, user)
+			return err
 		}},
-		{name: "user profile update", run: func(ctx context.Context) error {
+		{name: "existing account upsert", run: func(ctx context.Context) error {
 			user := fixture.user
 			user.GithubUserName = "changed-name"
-			return userRepository.Update(ctx, &user)
+			_, err := userRepository.UpsertGitHubUser(ctx, user)
+			return err
 		}},
 		{name: "selected handle update", run: func(ctx context.Context) error {
 			user := fixture.user
@@ -145,10 +147,6 @@ func databaseContextOperations(database *sql.DB, fixture databaseContextFixture,
 		}},
 		{name: "user find by ID", run: func(ctx context.Context) error {
 			_, err := userRepository.FindByID(ctx, fixture.user.ID)
-			return err
-		}},
-		{name: "user find by GitHub ID", run: func(ctx context.Context) error {
-			_, err := userRepository.FindByGitHubID(ctx, fixture.user.GithubID)
 			return err
 		}},
 		{name: "all users", run: func(ctx context.Context) error {
@@ -214,7 +212,7 @@ func newDatabaseContextFixture(t *testing.T, database *sql.DB) databaseContextFi
 		list: lists.List{Name: "context-list"},
 		item: items.ListItem{ProblemId: "1900A", Position: 2},
 	}
-	if err := users.NewRepository(database, configs.DefaultDatabaseTimeout).Save(t.Context(), &fixture.user); err != nil {
+	if err := testutil.InsertUserFixture(t.Context(), database, &fixture.user); err != nil {
 		t.Fatal(err)
 	}
 	if err := lists.NewRepository(database, configs.DefaultDatabaseTimeout).Create(t.Context(), fixture.user.ID, &fixture.list); err != nil {

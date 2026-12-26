@@ -973,10 +973,9 @@ func practicePatch(t *testing.T, body string) listitems.ItemPatch {
 func newListItemIntegrationState(t *testing.T, database *sql.DB) listItemIntegrationState {
 	t.Helper()
 	testutil.ResetTestDB(t, database)
-	userRepository := users.NewRepository(database, configs.DefaultDatabaseTimeout)
 	listRepository := lists.NewRepository(database, configs.DefaultDatabaseTimeout)
-	ownerID := createIntegrationItemUser(t, userRepository, integrationItemOwnerGitHubID)
-	otherUserID := createIntegrationItemUser(t, userRepository, integrationItemOtherGitHubID)
+	ownerID := createIntegrationItemUser(t, database, integrationItemOwnerGitHubID)
+	otherUserID := createIntegrationItemUser(t, database, integrationItemOtherGitHubID)
 	return listItemIntegrationState{
 		database:       database,
 		repository:     listitems.NewRepository(database, configs.DefaultDatabaseTimeout),
@@ -988,11 +987,11 @@ func newListItemIntegrationState(t *testing.T, database *sql.DB) listItemIntegra
 	}
 }
 
-func createIntegrationItemUser(t *testing.T, repository *users.Repository, githubID int64) int64 {
+func createIntegrationItemUser(t *testing.T, database *sql.DB, githubID int64) int64 {
 	t.Helper()
 	user := users.User{GithubID: githubID, GithubUserName: "integration-user"}
-	if err := repository.Save(t.Context(), &user); err != nil {
-		t.Fatalf("UserRepository.Save(%d): %v", githubID, err)
+	if err := testutil.InsertUserFixture(t.Context(), database, &user); err != nil {
+		t.Fatalf("insert user fixture (%d): %v", githubID, err)
 	}
 	return user.ID
 }

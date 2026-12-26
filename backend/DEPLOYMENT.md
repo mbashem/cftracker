@@ -94,7 +94,7 @@ database Compose file alongside this setup or publish pgAdmin publicly.
 Configure the host proxy for HTTPS, forwarding to `127.0.0.1:8080`, preserving
 paths, cookies, and Authorization, setting `X-Forwarded-Proto: https`, and omitting
 OAuth query strings from access logs. Configure GitHub's OAuth callback URL to
-match each frontend origin plus `/callback/auth-gh`. CORS entries remain origins without paths. No backend redirect environment variable is required. Set frontend build variables:
+match each frontend origin plus `/callback/auth-gh`. CORS entries remain origins without paths. No backend redirect environment variable is required. Enable these frontend build variables only for deployments that should offer experimental backend access.
 
 ```dotenv
 VITE_BACKEND_API_URL=https://your-api.example/api
@@ -103,6 +103,7 @@ VITE_IS_BACKEND_AVAILABLE=true
 
 The frontend appends `/v1` to this base URL, producing `/api/v1` requests.
 Do not include `/v1` in `VITE_BACKEND_API_URL`.
+An individual browser still needs to opt in. See [frontend environment variables](../DEVELOPMENT.md#root-frontend-env).
 
 Use `/health/live` for liveness and `/health/ready` for readiness. Docker's image
 health check reports readiness but Compose does not restart a running container
@@ -138,11 +139,13 @@ For VPS backups, follow [the local backup procedure](deploy/vps/README.md#save-t
 Run the SSH command from your computer and redirect the dump locally, not on the
 VPS. It streams `pg_dump -Fc` without saving a dump file on the server. Check
 command success and stream the local file to the existing container's
-`pg_restore --list` before deployment. No local PostgreSQL tools or server-side
-dump file are needed; the release command requires `--local-backup-confirmed`.
-Archive listing is not a full restore test. Dumps contain the database, not
-cluster roles; retain initialization SQL and credential recovery separately and
-securely. Keep backups outside cloud-synced folders and periodically test restore.
+`pg_restore --exit-on-error --file=/dev/null` before deployment. This reads the
+archive contents and generates restore SQL without connecting to a database.
+The release command requires `--local-backup-confirmed`. Keep local backups
+outside cloud-synced folders and test full restores periodically in an isolated
+database. Before a significant migration, test the archive you will rely on.
+Retain initialization SQL and credential recovery separately and securely because
+the dump omits cluster roles.
 
 For an actual restore, stop the backend, create an empty destination database
 owned by the administrator, restore with `pg_restore --no-owner --no-privileges`,

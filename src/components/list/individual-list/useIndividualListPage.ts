@@ -194,7 +194,7 @@ export default function useIndividualListPage(listId: number, lists: readonly Li
                 ? "The selected problems were already removed. Nothing was moved."
                 : "Some problems were already removed. The remaining problems were moved.");
         } else if (!isDefined(listApiCacheUpdateError)) {
-            showSuccessToast("Order saved.");
+            showSuccessToast("Order saved.", 500);
         }
     }, [moveListItems, reportError, showErrorToast, showSuccessToast, writeBulk]);
 

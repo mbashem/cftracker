@@ -19,10 +19,11 @@ type UserRepository interface {
 }
 
 type AuthUserRepository interface {
-	FindByGitHubID(ctx context.Context, githubID int64) (*User, error)
-	Save(ctx context.Context, user *User) error
-	Update(ctx context.Context, user *User) error
+	UpsertGitHubUser(ctx context.Context, user User) (*User, error)
 }
+
+const userResultColumns = `id, github_id, github_username, COALESCE(email, ''), COALESCE(avatar_url, ''),
+	COALESCE(cf_handle, ''), cf_verified_handle, COALESCE(admin, FALSE)`
 
 type Repository struct {
 	db      *sql.DB
@@ -33,44 +34,17 @@ func NewRepository(db *sql.DB, timeout time.Duration) *Repository {
 	return &Repository{db: db, timeout: timeout}
 }
 
-func (repository *Repository) Save(ctx context.Context, user *User) error {
+// UpsertGitHubUser refreshes provider fields while preserving the account's local state.
+func (repository *Repository) UpsertGitHubUser(ctx context.Context, user User) (*User, error) {
 	ctx, cancel := context.WithTimeout(ctx, repository.timeout)
 	defer cancel()
 	query := `
-		INSERT INTO users (github_id, github_username, email, avatar_url, cf_handle, cf_verified_handle)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id;
-	`
-
-	return repository.db.QueryRowContext(ctx,
-		query,
-		user.GithubID,
-		user.GithubUserName,
-		user.Email,
-		user.AvatarURL,
-		user.CFHandle,
-		user.CFVerifiedHandle,
-	).Scan(&user.ID)
-}
-
-func (repository *Repository) Update(ctx context.Context, user *User) error {
-	ctx, cancel := context.WithTimeout(ctx, repository.timeout)
-	defer cancel()
-	query := `
-		UPDATE users
-		SET github_username = $2, email = $3, avatar_url = $4
-		WHERE id = $1
-		RETURNING id;
-	`
-
-	err := repository.db.QueryRowContext(ctx,
-		query,
-		user.ID,
-		user.GithubUserName,
-		user.Email,
-		user.AvatarURL,
-	).Scan(&user.ID)
-	return userQueryError(err)
+		INSERT INTO users (github_id, github_username, email, avatar_url)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (github_id) DO UPDATE SET github_username = EXCLUDED.github_username,
+			email = EXCLUDED.email, avatar_url = EXCLUDED.avatar_url
+		RETURNING ` + userResultColumns
+	return scanUser(repository.db.QueryRowContext(ctx, query, user.GithubID, user.GithubUserName, user.Email, user.AvatarURL))
 }
 
 // UpdateCFHandle changes the selected account and its verification together.
@@ -134,41 +108,17 @@ func (repository *Repository) FindByID(ctx context.Context, id int64) (*User, er
 	ctx, cancel := context.WithTimeout(ctx, repository.timeout)
 	defer cancel()
 	query := `
-		SELECT id, github_id, github_username, email, avatar_url,
-			COALESCE(cf_handle, ''), cf_verified_handle, admin
+		SELECT ` + userResultColumns + `
 		FROM users
 		WHERE id = $1;
 	`
 
-	user := &User{}
-	err := repository.db.QueryRowContext(ctx, query, id).Scan(
-		&user.ID,
-		&user.GithubID,
-		&user.GithubUserName,
-		&user.Email,
-		&user.AvatarURL,
-		&user.CFHandle,
-		&user.CFVerifiedHandle,
-		&user.Admin,
-	)
-	if err != nil {
-		return nil, userQueryError(err)
-	}
-	return user, nil
+	return scanUser(repository.db.QueryRowContext(ctx, query, id))
 }
 
-func (repository *Repository) FindByGitHubID(ctx context.Context, githubID int64) (*User, error) {
-	ctx, cancel := context.WithTimeout(ctx, repository.timeout)
-	defer cancel()
-	query := `
-		SELECT id, github_id, github_username, email, avatar_url,
-			COALESCE(cf_handle, ''), cf_verified_handle, admin
-		FROM users
-		WHERE github_id = $1;
-	`
-
+func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	user := &User{}
-	err := repository.db.QueryRowContext(ctx, query, githubID).Scan(
+	err := row.Scan(
 		&user.ID,
 		&user.GithubID,
 		&user.GithubUserName,
@@ -188,8 +138,7 @@ func (repository *Repository) GetAll(ctx context.Context) ([]User, error) {
 	ctx, cancel := context.WithTimeout(ctx, repository.timeout)
 	defer cancel()
 	query := `
-		SELECT id, github_id, github_username, email, avatar_url,
-			COALESCE(cf_handle, ''), cf_verified_handle, admin
+		SELECT ` + userResultColumns + `
 		FROM users;
 	`
 
@@ -201,20 +150,11 @@ func (repository *Repository) GetAll(ctx context.Context) ([]User, error) {
 
 	users := make([]User, 0)
 	for rows.Next() {
-		var user User
-		if err := rows.Scan(
-			&user.ID,
-			&user.GithubID,
-			&user.GithubUserName,
-			&user.Email,
-			&user.AvatarURL,
-			&user.CFHandle,
-			&user.CFVerifiedHandle,
-			&user.Admin,
-		); err != nil {
+		user, err := scanUser(rows)
+		if err != nil {
 			return nil, err
 		}
-		users = append(users, user)
+		users = append(users, *user)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
