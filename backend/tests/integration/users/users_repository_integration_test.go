@@ -24,21 +24,19 @@ func TestUserRepositoryIntegration(t *testing.T) {
 	database := testutil.OpenTestDB(t)
 	repository := users.NewRepository(database, configs.DefaultDatabaseTimeout)
 
-	t.Run("save persists a user that can be found by both identifiers", func(t *testing.T) {
+	t.Run("find by ID returns the persisted user", func(t *testing.T) {
 		testutil.ResetTestDB(t, database)
 		user := integrationUserFixture(integrationUserGitHubID)
 
-		if err := repository.Save(t.Context(), &user); err != nil {
-			t.Fatalf("Save(): %v", err)
+		if err := testutil.InsertUserFixture(t.Context(), database, &user); err != nil {
+			t.Fatalf("InsertUserFixture(): %v", err)
 		}
 		if user.ID == 0 {
-			t.Fatal("Save() user ID = 0")
+			t.Fatal("InsertUserFixture() user ID = 0")
 		}
 
 		foundByID, err := repository.FindByID(t.Context(), user.ID)
 		assertIntegrationUser(t, foundByID, err, user)
-		foundByGitHubID, err := repository.FindByGitHubID(t.Context(), user.GithubID)
-		assertIntegrationUser(t, foundByGitHubID, err, user)
 	})
 
 	t.Run("get all returns every stored user without relying on row order", func(t *testing.T) {
@@ -47,8 +45,8 @@ func TestUserRepositoryIntegration(t *testing.T) {
 		secondUser := integrationUserFixture(integrationSecondUserGitHubID)
 		secondUser.GithubUserName = "second-user"
 		for _, user := range []*users.User{&firstUser, &secondUser} {
-			if err := repository.Save(t.Context(), user); err != nil {
-				t.Fatalf("Save(%d): %v", user.GithubID, err)
+			if err := testutil.InsertUserFixture(t.Context(), database, user); err != nil {
+				t.Fatalf("InsertUserFixture(%d): %v", user.GithubID, err)
 			}
 		}
 
@@ -57,6 +55,66 @@ func TestUserRepositoryIntegration(t *testing.T) {
 			t.Fatalf("GetAll(): %v", err)
 		}
 		assertIntegrationUsers(t, storedUsers, []users.User{firstUser, secondUser})
+	})
+
+	t.Run("reads normalize nullable profile fields", func(t *testing.T) {
+		testutil.ResetTestDB(t, database)
+		user := users.User{GithubID: integrationUserGitHubID, GithubUserName: "nullable-profile"}
+		err := database.QueryRowContext(t.Context(), `
+			INSERT INTO users (github_id, github_username, email, avatar_url, admin)
+			VALUES ($1, $2, NULL, NULL, NULL) RETURNING id`,
+			user.GithubID, user.GithubUserName).Scan(&user.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		byID, err := repository.FindByID(t.Context(), user.ID)
+		assertIntegrationUser(t, byID, err, user)
+		allUsers, err := repository.GetAll(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertIntegrationUsers(t, allUsers, []users.User{user})
+	})
+
+	t.Run("concurrent first logins share an account and refreshes preserve local fields", func(t *testing.T) {
+		testutil.ResetTestDB(t, database)
+		profile := users.User{GithubID: integrationUserGitHubID, GithubUserName: "first-login"}
+		type upsertResult struct {
+			user *users.User
+			err  error
+		}
+		start := make(chan struct{})
+		results := make(chan upsertResult, 2)
+		for range 2 {
+			go func() {
+				<-start
+				user, err := repository.UpsertGitHubUser(t.Context(), profile)
+				results <- upsertResult{user, err}
+			}()
+		}
+		close(start)
+		first, second := <-results, <-results
+		if first.err != nil || second.err != nil {
+			t.Fatalf("concurrent upserts failed: %v, %v", first.err, second.err)
+		}
+		if first.user.ID == 0 || first.user.ID != second.user.ID {
+			t.Fatalf("concurrent upserts returned account IDs %d and %d", first.user.ID, second.user.ID)
+		}
+		if err := repository.UpdateCFHandle(t.Context(), first.user, "tourist", "tourist"); err != nil {
+			t.Fatal(err)
+		}
+		if err := repository.UpdateAdmin(t.Context(), first.user, true); err != nil {
+			t.Fatal(err)
+		}
+		profile.GithubUserName = "updated-login"
+		profile.Email = "updated@example.test"
+		profile.AvatarURL = "https://example.test/avatar"
+		expected := *first.user
+		expected.GithubUserName = profile.GithubUserName
+		expected.Email = profile.Email
+		expected.AvatarURL = profile.AvatarURL
+		refreshed, err := repository.UpsertGitHubUser(t.Context(), profile)
+		assertIntegrationUser(t, refreshed, err, expected)
 	})
 
 	for _, testCase := range []struct {
@@ -71,8 +129,8 @@ func TestUserRepositoryIntegration(t *testing.T) {
 			testutil.ResetTestDB(t, database)
 			user := integrationUserFixture(integrationUserGitHubID)
 			user.CFVerifiedHandle = testCase.verifiedHandle
-			if err := repository.Save(t.Context(), &user); err != nil {
-				t.Fatalf("Save(): %v", err)
+			if err := testutil.InsertUserFixture(t.Context(), database, &user); err != nil {
+				t.Fatalf("InsertUserFixture(): %v", err)
 			}
 			if user.CFVerifiedHandle != testCase.verifiedHandle {
 				t.Fatalf("saved verified handle = %q, want %q", user.CFVerifiedHandle, testCase.verifiedHandle)
@@ -94,7 +152,8 @@ func TestUserRepositoryIntegration(t *testing.T) {
 				user.GithubUserName = "updated-user"
 				user.Email = "updated@example.com"
 				user.AvatarURL = "https://example.com/updated.png"
-				return repository.Update(t.Context(), user)
+				_, err := repository.UpsertGitHubUser(t.Context(), *user)
+				return err
 			},
 			want: func(user users.User) users.User {
 				user.GithubUserName = "updated-user"
@@ -138,8 +197,8 @@ func TestUserRepositoryIntegration(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			testutil.ResetTestDB(t, database)
 			user := integrationUserFixture(integrationUserGitHubID)
-			if err := repository.Save(t.Context(), &user); err != nil {
-				t.Fatalf("Save(): %v", err)
+			if err := testutil.InsertUserFixture(t.Context(), database, &user); err != nil {
+				t.Fatalf("InsertUserFixture(): %v", err)
 			}
 			expectedUser := testCase.want(user)
 
@@ -161,11 +220,6 @@ func TestUserRepositoryIntegration(t *testing.T) {
 			run  func() error
 		}{
 			{name: "find by ID", run: func() error { _, err := repository.FindByID(t.Context(), 999999); return err }},
-			{name: "find by GitHub ID", run: func() error { _, err := repository.FindByGitHubID(t.Context(), integrationUserGitHubID); return err }},
-			{name: "update GitHub profile", run: func() error {
-				user := users.User{ID: 999999}
-				return repository.Update(t.Context(), &user)
-			}},
 			{name: "update Codeforces handle", run: func() error {
 				user := users.User{ID: 999999}
 				return repository.UpdateCFHandle(t.Context(), &user, "Petr", user.CFVerifiedHandle)
@@ -207,7 +261,7 @@ func TestUserRepositoryIntegration(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			testutil.ResetTestDB(t, database)
 			original := integrationUserFixture(integrationUserGitHubID)
-			if err := repository.Save(t.Context(), &original); err != nil {
+			if err := testutil.InsertUserFixture(t.Context(), database, &original); err != nil {
 				t.Fatal(err)
 			}
 			concurrent := original
@@ -228,7 +282,7 @@ func TestUserRepositoryIntegration(t *testing.T) {
 	t.Run("rename updates both handles and preserves verification", func(t *testing.T) {
 		testutil.ResetTestDB(t, database)
 		user := integrationUserFixture(integrationUserGitHubID)
-		if err := repository.Save(t.Context(), &user); err != nil {
+		if err := testutil.InsertUserFixture(t.Context(), database, &user); err != nil {
 			t.Fatal(err)
 		}
 		if err := repository.UpdateCFHandle(t.Context(), &user, "RenamedTourist", "RenamedTourist"); err != nil {
@@ -244,7 +298,7 @@ func TestUserRepositoryIntegration(t *testing.T) {
 	t.Run("verification status is derived from handles ignoring case", func(t *testing.T) {
 		testutil.ResetTestDB(t, database)
 		user := integrationUserFixture(integrationUserGitHubID)
-		if err := repository.Save(t.Context(), &user); err != nil {
+		if err := testutil.InsertUserFixture(t.Context(), database, &user); err != nil {
 			t.Fatal(err)
 		}
 		if err := repository.UpdateCFHandle(t.Context(), &user, "TOURIST", user.CFVerifiedHandle); err != nil {
@@ -262,12 +316,12 @@ func TestUserRepositoryIntegration(t *testing.T) {
 		firstUser := integrationUserFixture(integrationUserGitHubID)
 		secondUser := integrationUserFixture(integrationUserGitHubID)
 		secondUser.GithubUserName = "duplicate-user"
-		if err := repository.Save(t.Context(), &firstUser); err != nil {
-			t.Fatalf("Save(first user): %v", err)
+		if err := testutil.InsertUserFixture(t.Context(), database, &firstUser); err != nil {
+			t.Fatalf("InsertUserFixture(first user): %v", err)
 		}
 
-		testutil.AssertPostgresErrorCode(t, repository.Save(t.Context(), &secondUser), uniqueViolationCode)
-		storedUser, err := repository.FindByGitHubID(t.Context(), integrationUserGitHubID)
+		testutil.AssertPostgresErrorCode(t, testutil.InsertUserFixture(t.Context(), database, &secondUser), uniqueViolationCode)
+		storedUser, err := repository.FindByID(t.Context(), firstUser.ID)
 		assertIntegrationUser(t, storedUser, err, firstUser)
 	})
 }

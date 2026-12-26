@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/mbashem/cftracker/backend/internal/users"
 	"github.com/mbashem/cftracker/backend/internal/utils"
 	testutil "github.com/mbashem/cftracker/backend/tests/support"
+	"golang.org/x/oauth2"
 )
 
 const (
@@ -28,8 +31,6 @@ const (
 	githubUserRequestFailed    = "GitHub user request failed"
 	failedToDecodeUserInfo     = "Failed to decode user info"
 	failedToSaveUser           = "Failed to save user"
-	failedToLoadUser           = "Failed to load user"
-	failedToUpdateUser         = "Failed to update user"
 	failedToGenerateToken      = "Failed to generate token"
 	failedToInitializeGitHub   = "Failed to initialize GitHub login"
 	invalidGitHubOAuthState    = "Invalid GitHub OAuth state"
@@ -262,15 +263,14 @@ func TestGitHubCallback(t *testing.T) {
 	updatedUser.GithubUserName = githubUser.Login
 	updatedUser.Email = githubUser.Email
 	updatedUser.AvatarURL = githubUser.AvatarURL
-	findCall := authDependencyCall{operation: findByGitHubIDOperation, githubID: githubUser.ID}
+	upsertCall := authDependencyCall{operation: upsertOperation, user: newUser}
 
 	testCases := []authHandlerTestCase{
 		{
 			name:           "new GitHub user is saved and receives a valid JWT",
 			expectedStatus: http.StatusOK, expectedUser: &savedUser, expectedStoredUser: &savedUser,
 			expectedCalls: []authDependencyCall{
-				findCall,
-				{operation: saveOperation, user: newUser},
+				upsertCall,
 				{operation: generateTokenOperation, email: githubUser.Email, userID: savedUser.ID},
 			},
 		},
@@ -279,8 +279,7 @@ func TestGitHubCallback(t *testing.T) {
 			setup: storeAuthUserSetup(existingUser), expectedStatus: http.StatusOK,
 			expectedUser: &updatedUser, expectedStoredUser: &updatedUser,
 			expectedCalls: []authDependencyCall{
-				findCall,
-				{operation: updateOperation, user: updatedUser},
+				upsertCall,
 				{operation: generateTokenOperation, email: githubUser.Email, userID: existingUser.ID},
 			},
 		},
@@ -290,27 +289,16 @@ func TestGitHubCallback(t *testing.T) {
 		providerFailureCase("invalid GitHub response is mapped", auth.ErrGitHubInvalidResponse, http.StatusInternalServerError, failedToDecodeUserInfo),
 		providerFailureCase("unknown GitHub failure is mapped", errors.New(testDependencyFailure), http.StatusInternalServerError, failedToGetUserInfo),
 		{
-			name: "user lookup failure is returned", setup: operationFailureSetup(findByGitHubIDOperation),
-			expectedStatus: http.StatusInternalServerError, expectedError: failedToLoadUser,
-			expectedCalls: []authDependencyCall{findCall},
-		},
-		{
-			name: "new user save failure is returned", setup: operationFailureSetup(saveOperation),
+			name: "new user upsert failure is returned", setup: operationFailureSetup(upsertOperation),
 			expectedStatus: http.StatusInternalServerError, expectedError: failedToSaveUser,
-			expectedCalls: []authDependencyCall{
-				findCall,
-				{operation: saveOperation, user: newUser},
-			},
+			expectedCalls: []authDependencyCall{upsertCall},
 		},
 		{
-			name:           "returning user update failure preserves the stored user",
-			setup:          combineAuthSetups(storeAuthUserSetup(existingUser), operationFailureSetup(updateOperation)),
-			expectedStatus: http.StatusInternalServerError, expectedError: failedToUpdateUser,
+			name:           "returning user upsert failure preserves the stored user",
+			setup:          combineAuthSetups(storeAuthUserSetup(existingUser), operationFailureSetup(upsertOperation)),
+			expectedStatus: http.StatusInternalServerError, expectedError: failedToSaveUser,
 			expectedStoredUser: &existingUser,
-			expectedCalls: []authDependencyCall{
-				findCall,
-				{operation: updateOperation, user: updatedUser},
-			},
+			expectedCalls:      []authDependencyCall{upsertCall},
 		},
 		{
 			name:           "JWT generation failure is returned after saving the user",
@@ -318,8 +306,7 @@ func TestGitHubCallback(t *testing.T) {
 			expectedStatus: http.StatusInternalServerError, expectedError: failedToGenerateToken,
 			expectedStoredUser: &savedUser,
 			expectedCalls: []authDependencyCall{
-				findCall,
-				{operation: saveOperation, user: newUser},
+				upsertCall,
 				{operation: generateTokenOperation, email: githubUser.Email, userID: savedUser.ID},
 			},
 		},
@@ -336,6 +323,9 @@ func TestGitHubCallback(t *testing.T) {
 			state.expectedContext = t.Context()
 			response := performAuthRequest(t.Context(), newAuthHandlerTestRouter(handler), testGitHubCallbackPath, testGitHubOAuthState, testGitHubOAuthState)
 
+			if got := response.Header().Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q, want no-store", got)
+			}
 			if testCase.expectedError != "" {
 				assertAuthErrorResponse(t, response, testCase.expectedStatus, testCase.expectedError)
 			} else {
@@ -349,6 +339,27 @@ func TestGitHubCallback(t *testing.T) {
 			assertStoredAuthUser(t, state, testCase.expectedStoredUser)
 			assertOAuthStateCookie(t, response, "", -1, false)
 		})
+	}
+}
+
+// Generated by Codex and not thoroughly checked for correctness.
+func TestGitHubCallbackLogsProviderStatusWithoutResponseBody(t *testing.T) {
+	const upstreamBody = "sensitive-upstream-response"
+	var output bytes.Buffer
+	previousLogOutput := log.Writer()
+	log.SetOutput(&output)
+	t.Cleanup(func() { log.SetOutput(previousLogOutput) })
+
+	state := newMockAuthState()
+	state.operationErrors[authenticateOperation] = fmt.Errorf("%w: %w", auth.ErrGitHubTokenExchange, &oauth2.RetrieveError{
+		Response: &http.Response{StatusCode: http.StatusBadGateway, Status: "502 Bad Gateway"},
+		Body:     []byte(upstreamBody),
+	})
+	handler, _ := newAuthHandlerTestHandler(state)
+	response := performAuthRequest(t.Context(), newAuthHandlerTestRouter(handler), testGitHubCallbackPath, testGitHubOAuthState, testGitHubOAuthState)
+	assertAuthErrorResponse(t, response, http.StatusInternalServerError, failedToExchangeToken)
+	if message := output.String(); !strings.Contains(message, "category=token_exchange_failed upstream_status=502") || strings.Contains(message, upstreamBody) {
+		t.Fatalf("expected category and status without upstream body, got %q", message)
 	}
 }
 
@@ -545,16 +556,13 @@ func newExistingAuthUserFixture() users.User {
 type authDependencyOperation string
 
 const (
-	authenticateOperation   authDependencyOperation = "authenticate"
-	findByGitHubIDOperation authDependencyOperation = "find by GitHub ID"
-	saveOperation           authDependencyOperation = "save"
-	updateOperation         authDependencyOperation = "update"
-	generateTokenOperation  authDependencyOperation = "generate token"
+	authenticateOperation  authDependencyOperation = "authenticate"
+	upsertOperation        authDependencyOperation = "upsert GitHub user"
+	generateTokenOperation authDependencyOperation = "generate token"
 )
 
 type authDependencyCall struct {
 	operation authDependencyOperation
-	githubID  int64
 	user      users.User
 	email     string
 	userID    int64
@@ -587,40 +595,20 @@ func (state *mockAuthState) storeUser(user users.User) {
 
 type mockAuthUserRepository struct{ *mockAuthState }
 
-func (repository mockAuthUserRepository) FindByGitHubID(ctx context.Context, githubID int64) (*users.User, error) {
+func (repository mockAuthUserRepository) UpsertGitHubUser(ctx context.Context, profile users.User) (*users.User, error) {
 	repository.contextMismatch = repository.contextMismatch || ctx != repository.expectedContext
-	repository.record(authDependencyCall{operation: findByGitHubIDOperation, githubID: githubID})
-	if err := repository.operationErrors[findByGitHubIDOperation]; err != nil {
+	repository.record(authDependencyCall{operation: upsertOperation, user: profile})
+	if err := repository.operationErrors[upsertOperation]; err != nil {
 		return nil, err
 	}
-	user, found := repository.storedUsers[githubID]
+	user, found := repository.storedUsers[profile.GithubID]
 	if !found {
-		return nil, users.ErrUserNotFound
+		user = users.User{ID: repository.nextUserID, GithubID: profile.GithubID}
+		repository.nextUserID++
 	}
+	user.GithubUserName = profile.GithubUserName
+	user.Email = profile.Email
+	user.AvatarURL = profile.AvatarURL
+	repository.storeUser(user)
 	return &user, nil
-}
-
-func (repository mockAuthUserRepository) Save(ctx context.Context, user *users.User) error {
-	repository.contextMismatch = repository.contextMismatch || ctx != repository.expectedContext
-	repository.record(authDependencyCall{operation: saveOperation, user: *user})
-	if err := repository.operationErrors[saveOperation]; err != nil {
-		return err
-	}
-	user.ID = repository.nextUserID
-	repository.nextUserID++
-	repository.storeUser(*user)
-	return nil
-}
-
-func (repository mockAuthUserRepository) Update(ctx context.Context, user *users.User) error {
-	repository.contextMismatch = repository.contextMismatch || ctx != repository.expectedContext
-	repository.record(authDependencyCall{operation: updateOperation, user: *user})
-	if err := repository.operationErrors[updateOperation]; err != nil {
-		return err
-	}
-	if _, found := repository.storedUsers[user.GithubID]; !found {
-		return users.ErrUserNotFound
-	}
-	repository.storeUser(*user)
-	return nil
 }
