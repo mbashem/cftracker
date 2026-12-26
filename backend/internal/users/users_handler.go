@@ -7,11 +7,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 	"github.com/mbashem/cftracker/backend/internal/middlewares"
 	"github.com/mbashem/cftracker/backend/internal/ratelimit"
+	"github.com/mbashem/cftracker/backend/internal/utils"
 )
 
 type API_MESSAGE string
@@ -22,6 +24,7 @@ const (
 	failedToUpdateCFHandle          API_MESSAGE = "Failed to update CF Handle"
 	cfHandleUpdated                 API_MESSAGE = "CF Handle updated"
 	userAlreadyVerified             API_MESSAGE = "User is already verified"
+	missingCFHandle                 API_MESSAGE = "Select a Codeforces handle before verifying."
 	failedToGenerateToken           API_MESSAGE = "Failed to generate token"
 	failedToCreateCodeforcesRequest API_MESSAGE = "Failed to make request object"
 	failedToCallCodeforces          API_MESSAGE = "Failed to make request to CF"
@@ -90,9 +93,10 @@ func (api *API) GetProfile(context *gin.Context) {
 
 func (api *API) UpdateCFHandle(context *gin.Context) {
 	var request struct {
-		CFHandle string `json:"cf_handle" binding:"required,max=255"`
+		CFHandle string `json:"cf_handle"`
 	}
-	if err := context.ShouldBindJSON(&request); err != nil {
+	if err := utils.DecodeJSON(context.Request.Body, &request); err != nil ||
+		request.CFHandle == "" || utf8.RuneCountInString(request.CFHandle) > 255 {
 		context.JSON(http.StatusBadRequest, gin.H{"error": invalidRequest})
 		return
 	}
@@ -136,6 +140,7 @@ func (api *API) UpdateCFHandle(context *gin.Context) {
 }
 
 func (api *API) GetCFVerificationToken(context *gin.Context) {
+	context.Header("Cache-Control", "no-store")
 	id := context.GetInt64(middlewares.UserIdKey)
 	user, err := api.userRepository.FindByID(context.Request.Context(), id)
 	if err != nil {
@@ -147,15 +152,17 @@ func (api *API) GetCFVerificationToken(context *gin.Context) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": userAlreadyVerified})
 		return
 	}
+	if strings.TrimSpace(user.CFHandle) == "" {
+		context.JSON(http.StatusBadRequest, gin.H{"error": missingCFHandle})
+		return
+	}
 
-	token, found := api.tokens.GetToken(id, user.CFHandle)
-	if !found {
-		token, err = api.generateToken(9)
-		if err != nil {
-			context.JSON(http.StatusInternalServerError, gin.H{"error": failedToGenerateToken})
-			return
-		}
-		api.tokens.SetToken(id, user.CFHandle, token, time.Hour)
+	token, err := api.tokens.GetOrCreateToken(id, user.CFHandle, time.Hour, func() (string, error) {
+		return api.generateToken(9)
+	})
+	if err != nil {
+		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToGenerateToken})
+		return
 	}
 
 	context.JSON(http.StatusOK, gin.H{"token": token})
@@ -173,7 +180,16 @@ func (api *API) VerifyCFVerificationToken(context *gin.Context) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": userAlreadyVerified})
 		return
 	}
+	if strings.TrimSpace(user.CFHandle) == "" {
+		context.JSON(http.StatusBadRequest, gin.H{"error": missingCFHandle})
+		return
+	}
 
+	challenge, found := api.tokens.GetToken(id, user.CFHandle)
+	if !found {
+		context.JSON(http.StatusBadRequest, gin.H{"error": invalidVerificationToken})
+		return
+	}
 	if !api.allowCodeforces(context) {
 		return
 	}
@@ -186,8 +202,9 @@ func (api *API) VerifyCFVerificationToken(context *gin.Context) {
 		return
 	}
 
+	// The challenge can expire or be replaced while the provider request is in flight.
 	storedToken, found := api.tokens.GetToken(id, user.CFHandle)
-	if !found || storedToken != verificationValue {
+	if !found || storedToken != challenge || storedToken != verificationValue {
 		context.JSON(http.StatusBadRequest, gin.H{"error": invalidVerificationToken})
 		return
 	}

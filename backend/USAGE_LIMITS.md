@@ -4,7 +4,7 @@ These controls complement the [rate limiter](RATE_LIMITING.md). Rate limits boun
 
 | Resource | Limit | Enforcement | Failure response |
 | --- | --- | --- | --- |
-| Incoming request body | [Ordinary and list collection caps](#request-bodies) | Central middleware before route handlers | `413` with the applicable size limit |
+| Incoming request body | [Ordinary and list collection caps](#request-bodies) | Middleware on ordinary API routes and bounded decoding in list collection handlers | `413` with the applicable size limit |
 | List name | 1–100 Unicode characters after trimming whitespace | Creation/rename handlers and repository writes | `400`; HTTP input validation uses `Invalid format` |
 | Lists per account | 20 | Transactional repository creation | `409` with `maximum of 20 lists per account reached` |
 | Items per list | 1,000 | Transactional repository creation | `409` with `maximum of 1000 items per list reached` |
@@ -13,17 +13,15 @@ The list capacity is configured in [`configs/lists.go`](configs/lists.go), along
 
 ## Request bodies
 
-[`LimitRequestBody`](internal/middlewares/body_limit.go) is installed once by the central route registrar, before registering health, authentication, or protected API routes. It applies regardless of whether rate limiting is supplied. The collection add, move, and removal POST routes use `ListCollectionBodyMiB` from [`configs/lists.go`](configs/lists.go). The release bundle generates the NGINX directive from that same constant. Other routes use `RequestBodyBytes` from the [limits package](internal/limits/limits.go).
+Protected routes authenticate and apply configured rate limits before reading request bodies. OAuth routes apply their IP budget first. Health routes do not buffer bodies. Ordinary API routes use [`LimitRequestBody`](internal/middlewares/body_limit.go) as their final middleware, with `RequestBodyBytes` from the [limits package](internal/limits/limits.go). Collection add, move, and removal handlers decode directly from a size-limited reader using `ListCollectionBodyMiB` from [`configs/lists.go`](configs/lists.go). The release bundle generates the NGINX directive from that same constant.
 
-The middleware reads the bounded body through `http.MaxBytesReader` before any JSON decoder runs, then supplies the buffered bytes to the handler. A request at the exact cap passes the body check. Oversized bodies, including chunked requests and valid JSON padded with whitespace, receive `413` with the applicable cap in the message. Other body-read failures return `400` without exposing transport details. Bulk add also checks the item count while decoding records and rejects an oversized array with `400` before decoding the first item over the limit.
+Both paths enforce the byte cap with `http.MaxBytesReader`. On collection routes with valid path parameters, strict JSON decoding checks for trailing content before any write. If decoding stops early, the handler checks the remaining bytes without storing them. A request at the exact cap passes the size check. Oversized bodies, including chunked requests and valid JSON padded with whitespace, receive `413` with the applicable cap in the message. Bulk add also checks the item count while decoding records and rejects an oversized array with `400` before decoding the first item over the limit.
 
 For 1,000 records with 100 code points per problem ID and 512 per note, four-byte UTF-8 characters use about 2.49 MiB including the other practice fields and JSON structure. The frontend sends compact JSON with `JSON.stringify`. Its longest single-character escapes can take six bytes per code point, bringing the conservative estimate to about 3.66 MiB. API clients must fit their encoded request within the collection cap.
 
-The cap limits bytes, not request duration or concurrent connections. The [HTTP server's read deadlines](README.md#http-server-lifecycle) separately bound slow headers and bodies; hosting proxy protections remain a deployment concern.
+The [HTTP server's read deadlines](README.md#http-server-lifecycle) separately bound slow headers and bodies. Connection limits and proxy buffering are controlled by the hosting proxy.
 
-For a body of `n` bytes and cap `B`, the middleware's read takes `O(min(n, B + 1))` CPU work and `O(min(n, B + 1))` buffer space, allowing for allocation overhead. Network waiting time is separate from this computational complexity. The handler's subsequent JSON decoding makes another pass over the bounded buffer.
-
-The wrappers preserve the request body's `io.ReadCloser` interface: `http.MaxBytesReader` enforces the byte cap; `io.ReadAll` produces a byte slice; `bytes.NewReader` reads that slice without copying it; `io.NopCloser` adds the `Close` method required by `Request.Body`. Creating the last two wrappers takes constant time and space.
+Ordinary body middleware buffers up to the applicable cap before the handler decodes. Collection routes avoid that separate buffer. Go's JSON decoder can still buffer a complete JSON value and allocate decoded records, so collection memory use remains proportional to payload size.
 
 ## Names and quota concurrency
 

@@ -16,8 +16,12 @@ authenticationListener.startListening({
   ),
   effect: (_action, api) => {
     const token = api.getState().userList.sessionToken;
-    if (token) StorageService.setJWTToken(token);
-    else StorageService.removeJWTToken();
+    const storedToken = StorageService.getJWTToken();
+    if (token && token !== storedToken) StorageService.setJWTToken(token);
+    // A stale tab may clear its own state after another tab saved a new session.
+    if (!token && storedToken && storedToken === api.getOriginalState().userList.sessionToken) {
+      StorageService.removeJWTToken();
+    }
     api.dispatch(listApi.util.resetApiState());
     api.dispatch(userApi.util.resetApiState());
   },
