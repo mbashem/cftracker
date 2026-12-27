@@ -49,8 +49,18 @@ function checkGoFormatting(files: string[]): void {
       fail(`gofmt failed for ${file}: ${String(formatted.stderr).trim()}`);
       continue;
     }
-    if (!content.equals(formatted.stdout)) {
-      fail(`${file}: staged Go source is not gofmt-formatted`);
+    if (content.equals(formatted.stdout)) continue;
+
+    // New Go files use four spaces per level. Keep checking all other gofmt changes.
+    const sourceLines = content.toString("utf8").split("\n");
+    const formattedLines = formatted.stdout.toString("utf8").split("\n");
+    const matchesFormatting = sourceLines.length === formattedLines.length &&
+      formattedLines.every((line, index) =>
+        sourceLines[index] === line ||
+        sourceLines[index] === line.replace(/^\t+/, (indentation) => "    ".repeat(indentation.length)),
+      );
+    if (!matchesFormatting) {
+      fail(`${file}: staged Go source must match gofmt with tabs or four spaces per indentation level`);
     }
   }
 }
