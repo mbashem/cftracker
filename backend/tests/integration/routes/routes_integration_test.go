@@ -88,8 +88,8 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 	routes.RegisterRoutes(router, routes.Dependencies{
 		Health: health.NewAPI(database),
 		Auth: auth.NewAuthHandler(githubProvider, userRepository,
-			auth.NewSessionService(auth.NewSessionRepository(database, configs.DefaultDatabaseTimeout),
-				configs.DefaultRefreshTokenTTL, configs.DefaultAuthSessionTTL),
+			auth.NewTokenService(auth.NewTokenRepository(database, configs.DefaultDatabaseTimeout),
+				configs.DefaultRefreshTokenTTL, configs.DefaultRefreshTokenFamilyTTL),
 			auth.WithFrontendOrigins([]string{"https://frontend.test"})),
 		Users: users.NewAPI(userRepository, users.NewVerificationTokenStore(), codeforcesProvider),
 		Lists: lists.NewAPI(listRepository, itemRepository),
@@ -98,12 +98,12 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	ownerClient := newWorkflowHTTPClient(t)
-	ownerSession := authenticateWorkflowUser(t, ownerClient, server.URL, workflowOwnerCode, ownerGitHubUser)
+	ownerLogin := authenticateWorkflowUser(t, ownerClient, server.URL, workflowOwnerCode, ownerGitHubUser)
 	profile := decodeWorkflowJSON[workflowResponseBody](t, performWorkflowRequest(
-		t, ownerClient, http.MethodGet, server.URL+"/api/v1/user/profile", ownerSession.Token, "",
+		t, ownerClient, http.MethodGet, server.URL+"/api/v1/user/profile", ownerLogin.Token, "",
 	), http.StatusOK)
-	if profile.User != ownerSession.User {
-		t.Fatalf("profile user = %+v, want %+v", profile.User, ownerSession.User)
+	if profile.User != ownerLogin.User {
+		t.Fatalf("profile user = %+v, want %+v", profile.User, ownerLogin.User)
 	}
 
 	createdList := decodeWorkflowJSON[workflowResponseBody](t, performWorkflowRequest(
@@ -111,24 +111,24 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 		ownerClient,
 		http.MethodPost,
 		server.URL+"/api/v1/lists",
-		ownerSession.Token,
+		ownerLogin.Token,
 		fmt.Sprintf(`{"name":%q}`, workflowListName),
 	), http.StatusCreated)
 	if createdList.Message != "List created" || createdList.List.Id == 0 ||
-		createdList.List.UserId != ownerSession.User.ID || createdList.List.Name != workflowListName ||
+		createdList.List.UserId != ownerLogin.User.ID || createdList.List.Name != workflowListName ||
 		createdList.List.CreatedAt.IsZero() {
 		t.Fatalf("create-list response = %+v", createdList)
 	}
 	listPath := fmt.Sprintf("/api/v1/lists/%d", createdList.List.Id)
 
 	firstItem := addWorkflowItem(
-		t, ownerClient, server.URL, ownerSession.Token, createdList.List.Id, workflowFirstProblemID, 0,
+		t, ownerClient, server.URL, ownerLogin.Token, createdList.List.Id, workflowFirstProblemID, 0,
 	)
 	secondItem := addWorkflowItem(
-		t, ownerClient, server.URL, ownerSession.Token, createdList.List.Id, workflowSecondProblemID, 1,
+		t, ownerClient, server.URL, ownerLogin.Token, createdList.List.Id, workflowSecondProblemID, 1,
 	)
 	practiceResponse := decodeWorkflowJSON[workflowResponseBody](t, performWorkflowRequest(
-		t, ownerClient, http.MethodPatch, server.URL+listPath+"/item/"+url.PathEscape(firstItem.ProblemId), ownerSession.Token,
+		t, ownerClient, http.MethodPatch, server.URL+listPath+"/item/"+url.PathEscape(firstItem.ProblemId), ownerLogin.Token,
 		`{"status":"in_progress","help_used":"hint","notes":"Keep the invariant"}`,
 	), http.StatusOK)
 	if practiceResponse.Message != "Item updated" || practiceResponse.Item.Status == nil || *practiceResponse.Item.Status != listitems.StatusInProgress ||
@@ -137,13 +137,13 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 		t.Fatalf("practice response = %+v", practiceResponse)
 	}
 	firstItem = practiceResponse.Item
-	duplicateResponse := decodeWorkflowJSON[workflowResponseBody](t, performWorkflowRequest(t, ownerClient, http.MethodPost, server.URL+listPath+"/items", ownerSession.Token, fmt.Sprintf(`{"items":[{"problem_id":%q,"status":"solved"}]}`, firstItem.ProblemId)), http.StatusOK)
+	duplicateResponse := decodeWorkflowJSON[workflowResponseBody](t, performWorkflowRequest(t, ownerClient, http.MethodPost, server.URL+listPath+"/items", ownerLogin.Token, fmt.Sprintf(`{"items":[{"problem_id":%q,"status":"solved"}]}`, firstItem.ProblemId)), http.StatusOK)
 	if len(duplicateResponse.Added) != 0 || len(duplicateResponse.Duplicates) != 1 || duplicateResponse.Duplicates[0] != firstItem.ProblemId {
 		t.Fatalf("duplicate=%+v", duplicateResponse)
 	}
 	assertWorkflowListResponse(
 		t,
-		performWorkflowRequest(t, ownerClient, http.MethodGet, server.URL+listPath, ownerSession.Token, ""),
+		performWorkflowRequest(t, ownerClient, http.MethodGet, server.URL+listPath, ownerLogin.Token, ""),
 		createdList.List,
 		[]listitems.ListItem{firstItem, secondItem},
 	)
@@ -153,22 +153,22 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 		ownerClient,
 		http.MethodPut,
 		server.URL+listPath,
-		ownerSession.Token,
+		ownerLogin.Token,
 		fmt.Sprintf(`{"name":%q}`, workflowRenamedListName),
 	), http.StatusOK, "List name updated")
 	renamedList := createdList.List
 	renamedList.Name = workflowRenamedListName
 
 	otherClient := newWorkflowHTTPClient(t)
-	otherSession := authenticateWorkflowUser(t, otherClient, server.URL, workflowOtherUserCode, otherGitHubUser)
+	otherLogin := authenticateWorkflowUser(t, otherClient, server.URL, workflowOtherUserCode, otherGitHubUser)
 	otherProfile := decodeWorkflowJSON[workflowResponseBody](t, performWorkflowRequest(
-		t, otherClient, http.MethodGet, server.URL+"/api/v1/user/profile", otherSession.Token, "",
+		t, otherClient, http.MethodGet, server.URL+"/api/v1/user/profile", otherLogin.Token, "",
 	), http.StatusOK)
-	if otherProfile.User != otherSession.User {
-		t.Fatalf("other profile user = %+v, want %+v", otherProfile.User, otherSession.User)
+	if otherProfile.User != otherLogin.User {
+		t.Fatalf("other profile user = %+v, want %+v", otherProfile.User, otherLogin.User)
 	}
 	otherLists := decodeWorkflowJSON[workflowResponseBody](t, performWorkflowRequest(
-		t, otherClient, http.MethodGet, server.URL+"/api/v1/lists", otherSession.Token, "",
+		t, otherClient, http.MethodGet, server.URL+"/api/v1/lists", otherLogin.Token, "",
 	), http.StatusOK)
 	if otherLists.Lists == nil || len(otherLists.Lists) != 0 {
 		t.Fatalf("other user's lists = %+v, want non-nil empty slice", otherLists.Lists)
@@ -201,10 +201,10 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 	for _, operation := range foreignOperations {
 		t.Run("foreign "+operation.name+" matches a nonexistent list", func(t *testing.T) {
 			foreignResponse := performWorkflowRequest(
-				t, otherClient, operation.method, server.URL+operation.foreignPath, otherSession.Token, operation.body,
+				t, otherClient, operation.method, server.URL+operation.foreignPath, otherLogin.Token, operation.body,
 			)
 			missingResponse := performWorkflowRequest(
-				t, otherClient, operation.method, server.URL+operation.missingPath, otherSession.Token, operation.body,
+				t, otherClient, operation.method, server.URL+operation.missingPath, otherLogin.Token, operation.body,
 			)
 			assertEquivalentWorkflowNotFound(t, foreignResponse, missingResponse)
 		})
@@ -212,7 +212,7 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 	for _, inaccessiblePath := range []string{listPath, missingListPath} {
 		response := decodeWorkflowJSON[workflowErrorResponse](t, performWorkflowRequest(
 			t, otherClient, http.MethodPatch, server.URL+inaccessiblePath+"/item/"+url.PathEscape(firstItem.ProblemId),
-			otherSession.Token, `{"status":"solved"}`,
+			otherLogin.Token, `{"status":"solved"}`,
 		), http.StatusNotFound)
 		if response.Error != "Item does not exist" {
 			t.Fatalf("inaccessible practice response = %+v", response)
@@ -221,25 +221,25 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 
 	assertWorkflowListResponse(
 		t,
-		performWorkflowRequest(t, ownerClient, http.MethodGet, server.URL+listPath, ownerSession.Token, ""),
+		performWorkflowRequest(t, ownerClient, http.MethodGet, server.URL+listPath, ownerLogin.Token, ""),
 		renamedList,
 		[]listitems.ListItem{firstItem, secondItem},
 	)
-	removed := decodeWorkflowJSON[listitems.CollectionResult](t, performWorkflowRequest(t, ownerClient, http.MethodPost, server.URL+listPath+"/items/remove", ownerSession.Token, fmt.Sprintf(`{"problem_ids":[%q]}`, workflowFirstProblemID)), http.StatusOK)
+	removed := decodeWorkflowJSON[listitems.CollectionResult](t, performWorkflowRequest(t, ownerClient, http.MethodPost, server.URL+listPath+"/items/remove", ownerLogin.Token, fmt.Sprintf(`{"problem_ids":[%q]}`, workflowFirstProblemID)), http.StatusOK)
 	if len(removed.Removed) != 1 || removed.Removed[0] != workflowFirstProblemID {
 		t.Fatalf("remove=%+v", removed)
 	}
 	assertWorkflowListResponse(
 		t,
-		performWorkflowRequest(t, ownerClient, http.MethodGet, server.URL+listPath, ownerSession.Token, ""),
+		performWorkflowRequest(t, ownerClient, http.MethodGet, server.URL+listPath, ownerLogin.Token, ""),
 		renamedList,
 		[]listitems.ListItem{secondItem},
 	)
 	assertWorkflowMessage(t, performWorkflowRequest(
-		t, ownerClient, http.MethodDelete, server.URL+listPath, ownerSession.Token, "",
+		t, ownerClient, http.MethodDelete, server.URL+listPath, ownerLogin.Token, "",
 	), http.StatusOK, "List deleted")
 	deletedList := decodeWorkflowJSON[workflowErrorResponse](t, performWorkflowRequest(
-		t, ownerClient, http.MethodGet, server.URL+listPath, ownerSession.Token, "",
+		t, ownerClient, http.MethodGet, server.URL+listPath, ownerLogin.Token, "",
 	), http.StatusNotFound)
 	if deletedList.Error != "List does not exist" {
 		t.Fatalf("deleted-list error = %q, want %q", deletedList.Error, "List does not exist")

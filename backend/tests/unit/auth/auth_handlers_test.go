@@ -31,7 +31,7 @@ const (
 	githubUserRequestFailed    = "GitHub user request failed"
 	failedToDecodeUserInfo     = "Failed to decode user info"
 	failedToSaveUser           = "Failed to save user"
-	failedToGenerateToken      = "Failed to create session"
+	failedToIssueTokens        = "Failed to issue tokens"
 	failedToInitializeGitHub   = "Failed to initialize GitHub login"
 	invalidGitHubOAuthState    = "Invalid GitHub OAuth state"
 	githubOAuthStateCookieName = "cftracker_github_oauth_state"
@@ -271,7 +271,7 @@ func TestGitHubCallback(t *testing.T) {
 			expectedStatus: http.StatusOK, expectedUser: &savedUser, expectedStoredUser: &savedUser,
 			expectedCalls: []authDependencyCall{
 				upsertCall,
-				{operation: generateTokenOperation, userID: savedUser.ID},
+				{operation: issueTokenPairOperation, userID: savedUser.ID},
 			},
 		},
 		{
@@ -280,7 +280,7 @@ func TestGitHubCallback(t *testing.T) {
 			expectedUser: &updatedUser, expectedStoredUser: &updatedUser,
 			expectedCalls: []authDependencyCall{
 				upsertCall,
-				{operation: generateTokenOperation, userID: existingUser.ID},
+				{operation: issueTokenPairOperation, userID: existingUser.ID},
 			},
 		},
 		providerFailureCase("token exchange failure is mapped", auth.ErrGitHubTokenExchange, http.StatusInternalServerError, failedToExchangeToken),
@@ -301,13 +301,13 @@ func TestGitHubCallback(t *testing.T) {
 			expectedCalls:      []authDependencyCall{upsertCall},
 		},
 		{
-			name:           "JWT generation failure is returned after saving the user",
-			setup:          operationFailureSetup(generateTokenOperation),
-			expectedStatus: http.StatusInternalServerError, expectedError: failedToGenerateToken,
+			name:           "Token issuance failure is returned after saving the user",
+			setup:          operationFailureSetup(issueTokenPairOperation),
+			expectedStatus: http.StatusInternalServerError, expectedError: failedToIssueTokens,
 			expectedStoredUser: &savedUser,
 			expectedCalls: []authDependencyCall{
 				upsertCall,
-				{operation: generateTokenOperation, userID: savedUser.ID},
+				{operation: issueTokenPairOperation, userID: savedUser.ID},
 			},
 		},
 	}
@@ -402,7 +402,7 @@ func newAuthHandlerTestHandler(state *mockAuthState, options ...auth.HandlerOpti
 	)
 	githubProvider.AuthenticationError = state.operationErrors[authenticateOperation]
 	options = append([]auth.HandlerOption{auth.WithFrontendOrigins([]string{"https://cftracker.test"})}, options...)
-	handler := auth.NewAuthHandler(githubProvider, mockAuthUserRepository{state}, mockCallbackSessions{state: state}, options...)
+	handler := auth.NewAuthHandler(githubProvider, mockAuthUserRepository{state}, mockCallbackTokens{state: state}, options...)
 	return handler, githubProvider
 }
 
@@ -552,9 +552,9 @@ func newExistingAuthUserFixture() users.User {
 type authDependencyOperation string
 
 const (
-	authenticateOperation  authDependencyOperation = "authenticate"
-	upsertOperation        authDependencyOperation = "upsert GitHub user"
-	generateTokenOperation authDependencyOperation = "generate token"
+	authenticateOperation   authDependencyOperation = "authenticate"
+	upsertOperation         authDependencyOperation = "upsert GitHub user"
+	issueTokenPairOperation authDependencyOperation = "issue token pair"
 )
 
 type authDependencyCall struct {
@@ -590,17 +590,17 @@ func (state *mockAuthState) storeUser(user users.User) {
 
 type mockAuthUserRepository struct{ *mockAuthState }
 
-type mockCallbackSessions struct {
-	auth.SessionManager
+type mockCallbackTokens struct {
+	auth.TokenManager
 	state *mockAuthState
 }
 
-func (sessions mockCallbackSessions) CreateSession(_ context.Context, userID int64) (auth.TokenPair, error) {
-	sessions.state.record(authDependencyCall{operation: generateTokenOperation, userID: userID})
-	if err := sessions.state.operationErrors[generateTokenOperation]; err != nil {
+func (tokens mockCallbackTokens) IssueTokenPair(_ context.Context, userID int64) (auth.TokenPair, error) {
+	tokens.state.record(authDependencyCall{operation: issueTokenPairOperation, userID: userID})
+	if err := tokens.state.operationErrors[issueTokenPairOperation]; err != nil {
 		return auth.TokenPair{}, err
 	}
-	token, expiresIn, err := utils.GenerateAccessToken(userID, "test-session-id", time.Now())
+	token, expiresIn, err := utils.GenerateAccessToken(userID, "test-family-id", time.Now())
 	return auth.TokenPair{AccessToken: token, RefreshToken: "test-refresh-token", TokenType: "Bearer", ExpiresIn: expiresIn}, err
 }
 

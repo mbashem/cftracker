@@ -209,12 +209,12 @@ Neither route requires authentication. Both disable caching with `Cache-Control:
 | Method and path | Input | Success | Failure |
 | --- | --- | --- | --- |
 | `GET /api/v1/auth/github/login` | Origin/Referer supplies the frontend origin; exact origin must be allowlisted. Optional `validate_only=true` checks it without starting OAuth. | Validation: `200 {"status":"ready"}`, no cookie/redirect. Normal navigation: `307` to GitHub and sets the OAuth state cookie. | `400` invalid/missing frontend origin; `500` if state generation fails on normal navigation. |
-| `GET /api/v1/auth/github/callback` | Query `code` and `state` plus matching state cookie. | `200` with `user` and token pair. | `400` invalid/missing state, `500` exchange, persistence, or session creation failure, `502` rejected GitHub user response. |
+| `GET /api/v1/auth/github/callback` | Query `code` and `state` plus matching state cookie. | `200` with `user` and token pair. | `400` invalid/missing state, `500` exchange, persistence, or token issuance failure, `502` rejected GitHub user response. |
 | `POST /api/v1/auth/refresh` | JSON `{"refreshToken":"…"}` | `200` with new token pair. | `400` invalid request, `401` inactive or invalid credential, `500` rotation failure. |
-| `POST /api/v1/auth/logout` | JSON `{"refreshToken":"…"}` | `204` after revoking the session. | `400` invalid request, `500` revocation failure. |
+| `POST /api/v1/auth/logout` | JSON `{"refreshToken":"…"}` | `204` after revoking the refresh token family. | `400` invalid request, `500` revocation failure. |
 
 `POST /api/v1/auth/logout-all` is a protected route. It returns `204` after
-revoking all refresh sessions for the bearer token's user.
+revoking all refresh token families for the bearer token's user.
 
 Aliases: `GET /v1/auth/github/login` and `GET /v1/auth/github/callback` have identical behavior.
 
@@ -335,7 +335,7 @@ sequenceDiagram
         Repo->>DB: Insert by GitHub ID or update only GitHub profile fields
         DB-->>Repo: Stored user
         Repo-->>Auth: Stored user
-        Auth->>DB: Create session and store refresh token digest
+        Auth->>DB: Create a refresh token family and store the initial digest
         Auth->>Auth: Sign HS256 access JWT
         Auth-->>Browser: 200 user and JSON token pair
     end
@@ -343,9 +343,9 @@ sequenceDiagram
 
 The state cookie lasts ten minutes. It uses `HttpOnly` and path `/`; HTTPS requests (including `X-Forwarded-Proto: https`) use `Secure` and `SameSite=None`, while HTTP uses `SameSite=Lax`. A new login replaces the pending state for that browser. A valid state is consumed before contacting GitHub, so a later failure requires starting login again. The GitHub access token is used by the provider and is not saved in the application database or returned to the frontend.
 
-The access JWT contains `userId`, session ID `sid`, token ID `jti`, issue time `iat`, and expiration `exp`. `JWT_TTL` defaults to 15 minutes. Protected handlers use the signed user ID. See [key rotation](README.md#jwt-signing-key-rotation) for signing and verification configuration.
+The access JWT contains `userId`, `refreshFamilyId`, token ID `jti`, issue time `iat`, and expiration `exp`. `JWT_TTL` defaults to one day. Protected handlers use the signed user ID. See [key rotation](README.md#jwt-signing-key-rotation) for signing and verification configuration.
 
-The session repository stores SHA-256 digests of opaque refresh tokens. A session lock serializes rotations. Each rotation marks the old token consumed, saves the successor, and commits before returning credentials. Replay of a consumed token revokes the session in the same transaction. A user-row lock serializes session creation with logout-all. Each API process attempts a bounded cleanup of expired sessions once a minute, skipping locked rows. Consumed digests are retained until cleanup so the API can detect reuse throughout the session lifetime.
+The token repository stores SHA-256 digests of opaque refresh tokens. A refresh token family groups the original token and its successors from one sign-in. Locking the family row serializes rotations. Each rotation marks the old token consumed, saves the successor, and commits before returning credentials. Replay of a consumed token revokes its family in the same transaction. A user-row lock serializes family creation with logout-all. The application background task checks for expired families every 30 minutes and removes up to 100, skipping locked rows. Consumed digests remain available for replay detection through the family's absolute lifetime.
 
 ## Protected request flow
 
@@ -582,9 +582,10 @@ classDiagram
 | `000007_sparse_list_order` | Sparse item positions and position constraints. |
 | `000008_add_list_item_count` | Stored item counters with a backfill. |
 | `000009_rename_practice_difficulty` | Renames `difficult` to `hard`. |
-| `000010_create_auth_sessions` | Stores refresh sessions and token digests. |
+| `000010_create_auth_sessions` | Creates tables for refresh token families and token digests. |
+| `000011_rename_refresh_token_families` | Renames the family table, its foreign key column, and related schema objects while preserving rows. |
 
-The expected current application migration version is `10`. Migration state is tracked in `schema_migrations`; table rollback targets and file checksums are in `migration_meta`. List and item timestamps have defaults but no automatic update trigger; practice updates explicitly maintain the item's `updated_at` in SQL. User updates do have a timestamp trigger. There is no problems table, stored provider access token, persisted challenge token, or persisted verification boolean.
+The expected current application migration version is `11`. Migration state is tracked in `schema_migrations`; table rollback targets and file checksums are in `migration_meta`. List and item timestamps have defaults but no automatic update trigger; practice updates explicitly maintain the item's `updated_at` in SQL. User updates do have a timestamp trigger. There is no problems table, stored provider access token, persisted challenge token, or persisted verification boolean.
 
 The verified-handle schema is folded into migration 2 for the explicitly disposable backend database. A database created from the previous migration history needs the separately agreed recreation procedure; do not apply that assumption to the main application database or to future production data. Once this history is deployed/shared, follow the immutable migration workflow described in [MIGRATION_FLOW.md](MIGRATION_FLOW.md).
 
@@ -598,8 +599,8 @@ The intended hosting request path is browser/frontend → HTTPS reverse proxy �
 | Pending CF challenges | API process memory, one-hour validity | Restart loses pending challenges; request a new token afterward. Use shared storage before running multiple API instances. |
 | Rate-limit allowances | API process memory, at most 10,000 identity/policy entries | Restart resets allowances. Idle cleanup runs on traffic. Multiple API instances require shared enforcement; see [rate-limit configuration](README.md#rate-limits). |
 | OAuth state | Browser HttpOnly cookie, ten minutes | Callback requires the same browser cookie. Cross-origin requests include credentials; browser cookie policies still apply. |
-| Access JWT | Returned to client, expiry set by `JWT_TTL` (default 15 minutes) | Renewal requires a valid refresh session. Issued JWTs remain usable after logout until expiry or signing-key retirement. |
-| Refresh session | PostgreSQL, token digests retained through absolute expiry | Rotation extends refresh validity up to the absolute session deadline. Revocation ends renewal immediately. |
+| Access JWT | Returned to client, expiry set by `JWT_TTL` (default one day) | Renewal requires a valid refresh token. Issued JWTs remain usable after logout until expiry or signing-key retirement. |
+| Refresh token family | PostgreSQL, token digests retained through absolute expiry | Rotation extends refresh validity up to the family's expiration. Revocation ends renewal immediately. |
 | JWT and GitHub secrets | Injected process environment or local `.env` | Required at startup; keep production configuration outside the image/repository. |
 | Provider calls | Outbound HTTPS to GitHub and Codeforces | Require network egress, CA certificates, and the configured timeout. |
 | PostgreSQL pool | Per-process `sql.DB` | At most ten open connections per API process; application repository operations inherit request cancellation and a five-second default timeout, including pool waits. |

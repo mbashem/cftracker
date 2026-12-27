@@ -10,3 +10,7 @@ func RegisterRoutes(server gin.IRouter, handler *AuthHandler) {
 	server.POST("/api/v1/auth/refresh", handler.Refresh)
 	server.POST("/api/v1/auth/logout", handler.Logout)
 }
+
+func RegisterProtectedRoutes(server gin.IRouter, handler *AuthHandler) {
+	server.POST("/auth/logout-all", handler.LogoutAll)
+}

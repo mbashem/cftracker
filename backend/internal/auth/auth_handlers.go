@@ -22,7 +22,7 @@ const (
 	githubUserRequestFailed    API_MESSAGE = "GitHub user request failed"
 	failedToDecodeUserInfo     API_MESSAGE = "Failed to decode user info"
 	failedToSaveUser           API_MESSAGE = "Failed to save user"
-	failedToCreateSession      API_MESSAGE = "Failed to create session"
+	failedToIssueTokenPair     API_MESSAGE = "Failed to issue tokens"
 	failedToInitializeGitHub   API_MESSAGE = "Failed to initialize GitHub login"
 	invalidGitHubOAuthState    API_MESSAGE = "Invalid GitHub OAuth state"
 	githubOAuthStateCookieName             = "cftracker_github_oauth_state"
@@ -33,7 +33,7 @@ const (
 type AuthHandler struct {
 	githubProvider         GitHubProvider
 	userRepository         users.AuthUserRepository
-	sessions               SessionManager
+	tokens                 TokenManager
 	generateState          func() (string, error)
 	allowedFrontendOrigins []string
 }
@@ -45,12 +45,12 @@ func WithOAuthStateGenerator(generate func() (string, error)) HandlerOption {
 	return func(handler *AuthHandler) { handler.generateState = generate }
 }
 
-func NewAuthHandler(githubProvider GitHubProvider, userRepository users.AuthUserRepository, sessions SessionManager, options ...HandlerOption) *AuthHandler {
+func NewAuthHandler(githubProvider GitHubProvider, userRepository users.AuthUserRepository, tokens TokenManager, options ...HandlerOption) *AuthHandler {
 	handler := &AuthHandler{
 		githubProvider: githubProvider,
 		userRepository: userRepository,
 		generateState:  generateGitHubOAuthState,
-		sessions:       sessions,
+		tokens:         tokens,
 	}
 	for _, option := range options {
 		option(handler)
@@ -112,9 +112,9 @@ func (handler *AuthHandler) GitHubCallback(context *gin.Context) {
 		return
 	}
 
-	pair, err := handler.sessions.CreateSession(context.Request.Context(), user.ID)
+	pair, err := handler.tokens.IssueTokenPair(context.Request.Context(), user.ID)
 	if err != nil {
-		writeSessionError(context, err, failedToCreateSession)
+		writeTokenError(context, err, failedToIssueTokenPair)
 		return
 	}
 

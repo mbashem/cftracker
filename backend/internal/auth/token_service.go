@@ -15,8 +15,8 @@ const refreshTokenBytes = 32
 
 var (
     errInvalidRefreshToken = errors.New("invalid refresh token")
-    errSessionExpired      = errors.New("session expired")
-    errSessionRevoked      = errors.New("session revoked")
+    errRefreshTokenExpired = errors.New("refresh token expired")
+    errRefreshTokenRevoked = errors.New("refresh token revoked")
 )
 
 type TokenPair struct {
@@ -27,31 +27,31 @@ type TokenPair struct {
     RefreshExpiresIn int64  `json:"refreshExpiresIn"`
 }
 
-type SessionService struct {
-    repository *SessionRepository
+type TokenService struct {
+    repository *TokenRepository
     refreshTTL time.Duration
-    sessionTTL time.Duration
+    familyTTL  time.Duration
 }
 
-func NewSessionService(repository *SessionRepository, refreshTTL, sessionTTL time.Duration) *SessionService {
-    return &SessionService{repository: repository, refreshTTL: refreshTTL, sessionTTL: sessionTTL}
+func NewTokenService(repository *TokenRepository, refreshTTL, familyTTL time.Duration) *TokenService {
+    return &TokenService{repository: repository, refreshTTL: refreshTTL, familyTTL: familyTTL}
 }
 
-func (service *SessionService) CreateSession(ctx context.Context, userID int64) (TokenPair, error) {
+func (service *TokenService) IssueTokenPair(ctx context.Context, userID int64) (TokenPair, error) {
     token, hash := newRefreshToken()
-    return service.repository.create(ctx, userID, hash, service.sessionTTL, service.refreshTTL, token.issuer())
+    return service.repository.create(ctx, userID, hash, service.familyTTL, service.refreshTTL, token.issuer())
 }
 
-func (service *SessionService) RefreshSession(ctx context.Context, currentToken string) (TokenPair, error) {
+func (service *TokenService) RotateTokenPair(ctx context.Context, currentToken string) (TokenPair, error) {
     token, hash := newRefreshToken()
     return service.repository.rotate(ctx, refreshToken(currentToken).hash(), hash, service.refreshTTL, token.issuer())
 }
 
-func (service *SessionService) RevokeSession(ctx context.Context, token string) error {
+func (service *TokenService) RevokeRefreshTokenFamily(ctx context.Context, token string) error {
     return service.repository.revoke(ctx, refreshToken(token).hash())
 }
 
-func (service *SessionService) RevokeAllSessions(ctx context.Context, userID int64) error {
+func (service *TokenService) RevokeUserRefreshTokens(ctx context.Context, userID int64) error {
     return service.repository.revokeAll(ctx, userID)
 }
 
@@ -70,8 +70,8 @@ func (token refreshToken) hash() []byte {
 }
 
 func (token refreshToken) issuer() issueTokenPair {
-    return func(grant sessionGrant) (TokenPair, error) {
-        accessToken, expiresIn, err := utils.GenerateAccessToken(grant.userID, grant.sessionID, grant.issuedAt)
+    return func(grant tokenGrant) (TokenPair, error) {
+        accessToken, expiresIn, err := utils.GenerateAccessToken(grant.userID, grant.familyID, grant.issuedAt)
         if err != nil {
             return TokenPair{}, err
         }

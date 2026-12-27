@@ -25,12 +25,12 @@ CORS_ALLOWED_ORIGINS=http://localhost:5173
 Generate `JWT_SECRET` with `openssl rand -base64 32`; it must contain at least 32 bytes of unpredictable data.
 
 `JWT_TTL` controls the lifetime of newly issued access tokens and defaults to
-`15m`. `REFRESH_TOKEN_TTL` defaults to `720h` (30 days) and applies to each
-new refresh token. `AUTH_SESSION_TTL` defaults to `2160h` (90 days) and starts
+`24h` (one day). `REFRESH_TOKEN_TTL` defaults to `720h` (30 days) and applies to each
+new refresh token. `REFRESH_TOKEN_FAMILY_TTL` defaults to `2160h` (90 days) and starts
 at sign-in. Set these as Go durations. `JWT_TTL` must be at least one second
-and shorter than `REFRESH_TOKEN_TTL`, which may be at most `AUTH_SESSION_TTL`.
-Changes take effect after restarting the API. Existing access tokens and
-sessions retain their recorded expiration.
+and shorter than `REFRESH_TOKEN_TTL`, which may be at most `REFRESH_TOKEN_FAMILY_TTL`.
+Changes take effect after restarting the API. Existing access tokens and refresh
+token families retain their recorded expiration.
 
 ### JWT signing-key rotation
 
@@ -90,9 +90,9 @@ Optional variables:
 
 ```env
 PORT=8080
-JWT_TTL=15m
+JWT_TTL=24h
 REFRESH_TOKEN_TTL=720h
-AUTH_SESSION_TTL=2160h
+REFRESH_TOKEN_FAMILY_TTL=2160h
 EXTERNAL_API_TIMEOUT=10s
 DATABASE_TIMEOUT=5s
 HTTP_READ_HEADER_TIMEOUT=5s
@@ -122,9 +122,9 @@ no-store`; the check is uncached and uses the login rate-limit budget. Deploy th
 backend support before the frontend update. This check does not predict later
 GitHub/provider failures or replace the allowlist checks on login and callback.
 
-### Token session rollout
+### Token authentication rollout
 
-Apply migration `000010_create_auth_sessions` before starting the updated
+Apply migrations through `000011_rename_refresh_token_families` before starting the updated
 backend. Release it alongside clients that read `accessToken` and
 `refreshToken` from the GitHub callback. Clients that read the old `token`
 field require an update, including the bundled API tester. To require sign-in
@@ -135,7 +135,7 @@ until their original expiration.
 The [authentication API reference](api-documentation.html#authentication)
 documents refresh and logout. Refresh and logout accept JSON credentials
 without cookies. Clients must serialize refresh requests for the same
-session and replace the refresh token after success. If a response is lost
+refresh token family and replace the refresh token after success. If a response is lost
 after rotation commits, signing in again avoids replaying a consumed token.
 GitHub sign-in still requires the OAuth state cookie, so browser cookie
 restrictions can affect initial sign-in across unrelated sites.

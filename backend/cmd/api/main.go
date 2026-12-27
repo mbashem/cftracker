@@ -7,11 +7,9 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/mbashem/cftracker/backend/configs"
 	"github.com/mbashem/cftracker/backend/internal/app"
-	"github.com/mbashem/cftracker/backend/internal/auth"
 	"github.com/mbashem/cftracker/backend/internal/db"
 	"github.com/mbashem/cftracker/backend/internal/server"
 	"github.com/mbashem/cftracker/backend/internal/utils"
@@ -50,33 +48,9 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	cleanupContext, cancelCleanup := context.WithCancel(ctx)
-	cleanupDone := make(chan struct{})
-	go func() {
-		defer close(cleanupDone)
-		cleanExpiredSessions(cleanupContext, auth.NewSessionRepository(database, config.DatabaseTimeout))
-	}()
-	defer func() {
-		cancelCleanup()
-		<-cleanupDone
-	}()
+	stopBackgroundTasks := app.StartBackgroundTasks(ctx, config, database)
+	defer stopBackgroundTasks()
 
 	httpServer := server.New(fmt.Sprintf(":%d", config.Port), router, config.HTTPServer)
 	return server.ListenAndServe(ctx, httpServer, config.HTTPServer.ShutdownTimeout)
-}
-
-func cleanExpiredSessions(ctx context.Context, repository *auth.SessionRepository) {
-	const cleanupBatchSize = 100
-	ticker := time.NewTicker(time.Minute)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if err := repository.DeleteExpiredSessions(ctx, cleanupBatchSize); err != nil && ctx.Err() == nil {
-				log.Printf("Failed to delete expired auth sessions: error_type=%T", err)
-			}
-		}
-	}
 }

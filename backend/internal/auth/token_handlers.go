@@ -13,11 +13,11 @@ import (
     "github.com/mbashem/cftracker/backend/internal/middlewares"
 )
 
-type SessionManager interface {
-    CreateSession(context.Context, int64) (TokenPair, error)
-    RefreshSession(context.Context, string) (TokenPair, error)
-    RevokeSession(context.Context, string) error
-    RevokeAllSessions(context.Context, int64) error
+type TokenManager interface {
+    IssueTokenPair(context.Context, int64) (TokenPair, error)
+    RotateTokenPair(context.Context, string) (TokenPair, error)
+    RevokeRefreshTokenFamily(context.Context, string) error
+    RevokeUserRefreshTokens(context.Context, int64) error
 }
 
 func (handler *AuthHandler) Refresh(context *gin.Context) {
@@ -25,9 +25,9 @@ func (handler *AuthHandler) Refresh(context *gin.Context) {
     if !valid {
         return
     }
-    pair, err := handler.sessions.RefreshSession(context.Request.Context(), token)
+    pair, err := handler.tokens.RotateTokenPair(context.Request.Context(), token)
     if err != nil {
-        writeSessionError(context, err, "Failed to refresh session")
+        writeTokenError(context, err, "Failed to rotate tokens")
         return
     }
     context.JSON(http.StatusOK, pair)
@@ -38,8 +38,8 @@ func (handler *AuthHandler) Logout(context *gin.Context) {
     if !valid {
         return
     }
-    if err := handler.sessions.RevokeSession(context.Request.Context(), token); err != nil {
-        writeSessionError(context, err, "Failed to revoke session")
+    if err := handler.tokens.RevokeRefreshTokenFamily(context.Request.Context(), token); err != nil {
+        writeTokenError(context, err, "Failed to revoke refresh token family")
         return
     }
     context.Status(http.StatusNoContent)
@@ -47,8 +47,8 @@ func (handler *AuthHandler) Logout(context *gin.Context) {
 
 func (handler *AuthHandler) LogoutAll(context *gin.Context) {
     context.Header("Cache-Control", "no-store")
-    if err := handler.sessions.RevokeAllSessions(context.Request.Context(), context.GetInt64(middlewares.UserIdKey)); err != nil {
-        writeSessionError(context, err, "Failed to revoke sessions")
+    if err := handler.tokens.RevokeUserRefreshTokens(context.Request.Context(), context.GetInt64(middlewares.UserIdKey)); err != nil {
+        writeTokenError(context, err, "Failed to revoke refresh tokens")
         return
     }
     context.Status(http.StatusNoContent)
@@ -72,15 +72,15 @@ func readRefreshToken(context *gin.Context) (string, bool) {
     return "", false
 }
 
-func writeSessionError(context *gin.Context, err error, failureMessage API_MESSAGE) {
+func writeTokenError(context *gin.Context, err error, failureMessage API_MESSAGE) {
     status, message, code := http.StatusInternalServerError, string(failureMessage), "INTERNAL_ERROR"
     switch {
     case errors.Is(err, errInvalidRefreshToken):
         status, message, code = http.StatusUnauthorized, "Invalid refresh token", "INVALID_REFRESH_TOKEN"
-    case errors.Is(err, errSessionExpired):
-        status, message, code = http.StatusUnauthorized, "Session expired", "SESSION_EXPIRED"
-    case errors.Is(err, errSessionRevoked):
-        status, message, code = http.StatusUnauthorized, "Session revoked", "SESSION_REVOKED"
+    case errors.Is(err, errRefreshTokenExpired):
+        status, message, code = http.StatusUnauthorized, "Refresh token expired", "REFRESH_TOKEN_EXPIRED"
+    case errors.Is(err, errRefreshTokenRevoked):
+        status, message, code = http.StatusUnauthorized, "Refresh token revoked", "REFRESH_TOKEN_REVOKED"
     default:
         log.Printf("%s: error_type=%T", failureMessage, err)
     }

@@ -43,14 +43,14 @@ func GenerateToken(email string, userId int64) (string, error) {
 	})
 }
 
-func GenerateAccessToken(userID int64, sessionID string, issuedAt time.Time) (string, int64, error) {
+func GenerateAccessToken(userID int64, familyID string, issuedAt time.Time) (string, int64, error) {
 	expiresAt := issuedAt.Add(tokenConfig.lifetime).Unix()
 	token, err := signToken(jwt.MapClaims{
-		"userId": userID,
-		"sid":    sessionID,
-		"jti":    rand.Text(),
-		"iat":    issuedAt.Unix(),
-		"exp":    expiresAt,
+		"userId":          userID,
+		"refreshFamilyId": familyID,
+		"jti":             rand.Text(),
+		"iat":             issuedAt.Unix(),
+		"exp":             expiresAt,
 	})
 	return token, expiresAt - issuedAt.Unix(), err
 }
