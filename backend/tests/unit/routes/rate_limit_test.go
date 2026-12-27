@@ -30,7 +30,7 @@ func TestRegisteredRoutesEnforceSharedBudgetsAndExemptHealth(t *testing.T) {
 	if err := router.SetTrustedProxies(nil); err != nil {
 		t.Fatal(err)
 	}
-	routes.RegisterRoutes(router, routes.Dependencies{Health: health.NewAPI(nil), Auth: auth.NewAuthHandler(nil, nil), RateLimits: service})
+	routes.RegisterRoutes(router, routes.Dependencies{Health: health.NewAPI(nil), Auth: auth.NewAuthHandler(nil, nil, nil), RateLimits: service})
 	// Both aliases consume the same budget; callback rejections need no provider.
 	for index := range 11 {
 		path := "/v1/auth/github/callback"

@@ -24,7 +24,7 @@ This document describes the implemented behavior. Defaults are starting settings
 | --- | --- | --- | --- | --- |
 | General | 60 requests/minute | 10 | Verified JWT user ID | All registered protected user and list routes combined |
 | Write | 30 requests/minute | 10 | Verified JWT user ID | POST, PUT, PATCH, and DELETE across the protected group |
-| Login | 10 requests/minute | 10 | Client IP | Login routes and their aliases combined |
+| Login | 10 requests/minute | 10 | Client IP | Login routes, their aliases, refresh, and logout combined |
 | Callback | 10 requests/minute | 10 | Client IP | Callback routes and their aliases combined |
 | Codeforces | One attempt every 60 seconds | 1 | Verified JWT user ID | Verification and historical handle lookups combined |
 
@@ -93,6 +93,8 @@ User routes add `/user` to the protected group; list routes add `/lists`. Featur
 | --- | --- |
 | `GET /v1/auth/github/login`, `GET /api/v1/auth/github/login` | Login by IP; aliases share a bucket |
 | `GET /v1/auth/github/callback`, `GET /api/v1/auth/github/callback` | Callback by IP; aliases share a bucket |
+| `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` | Login by IP |
+| `POST /api/v1/auth/logout-all` | General + write |
 | `GET /api/v1/user/profile` | General |
 | `PUT /api/v1/user/cfhandle` | General + write; Codeforces only if a historical lookup is needed |
 | `GET /api/v1/user/cfverification-token` | General |

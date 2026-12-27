@@ -60,6 +60,7 @@ func TestAuthenticate(t *testing.T) {
 		expectedStatus        int
 		expectedEndpointCall  bool
 		expectedContextUserID int64
+		expectedErrorCode     string
 	}{
 		{
 			name:           "missing authorization header is rejected",
@@ -89,6 +90,7 @@ func TestAuthenticate(t *testing.T) {
 			name:                "expired bearer token is rejected",
 			authorizationHeader: testBearerAuthorizationPrefix + expiredToken,
 			expectedStatus:      http.StatusUnauthorized,
+			expectedErrorCode:   "ACCESS_TOKEN_EXPIRED",
 		},
 		{
 			name:                "signed token with string userId is rejected",
@@ -130,7 +132,11 @@ func TestAuthenticate(t *testing.T) {
 				assertProtectedEndpointResponse(t, responseRecorder, testCase.expectedContextUserID)
 				return
 			}
-			assertUnauthorizedResponse(t, responseRecorder)
+			expectedCode := testCase.expectedErrorCode
+			if expectedCode == "" {
+				expectedCode = "INVALID_ACCESS_TOKEN"
+			}
+			assertUnauthorizedResponse(t, responseRecorder, expectedCode)
 		})
 	}
 }
@@ -183,14 +189,14 @@ func assertProtectedEndpointResponse(t *testing.T, responseRecorder *httptest.Re
 	}
 }
 
-func assertUnauthorizedResponse(t *testing.T, responseRecorder *httptest.ResponseRecorder) {
+func assertUnauthorizedResponse(t *testing.T, responseRecorder *httptest.ResponseRecorder, expectedCode string) {
 	t.Helper()
 
 	var response map[string]string
 	if err := json.Unmarshal(responseRecorder.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode unauthorized response: %v", err)
 	}
-	if len(response) != 1 || response[testErrorResponseKey] != testUnauthorizedMessage {
-		t.Fatalf("unauthorized response = %v, want error %q", response, testUnauthorizedMessage)
+	if response["code"] != expectedCode || response[testErrorResponseKey] != testUnauthorizedMessage {
+		t.Fatalf("unauthorized response = %v, want error %q and code %q", response, testUnauthorizedMessage, expectedCode)
 	}
 }

@@ -24,10 +24,13 @@ CORS_ALLOWED_ORIGINS=http://localhost:5173
 
 Generate `JWT_SECRET` with `openssl rand -base64 32`; it must contain at least 32 bytes of unpredictable data.
 
-`JWT_TTL` controls the lifetime of newly issued session tokens. It defaults to
-`168h` (seven days) when unset. Use a Go duration of at least one second, such as
-`24h` or `168h`; `7d` is not supported. Invalid values stop startup. Changing it
-requires restarting the backend and does not alter tokens already issued.
+`JWT_TTL` controls the lifetime of newly issued access tokens and defaults to
+`15m`. `REFRESH_TOKEN_TTL` defaults to `720h` (30 days) and applies to each
+new refresh token. `AUTH_SESSION_TTL` defaults to `2160h` (90 days) and starts
+at sign-in. Set these as Go durations. `JWT_TTL` must be at least one second
+and shorter than `REFRESH_TOKEN_TTL`, which may be at most `AUTH_SESSION_TTL`.
+Changes take effect after restarting the API. Existing access tokens and
+sessions retain their recorded expiration.
 
 ### JWT signing-key rotation
 
@@ -80,15 +83,16 @@ secrets in `JWT_KEYS`. Keys outside the active list only verify existing tokens.
 For a compromised secret, remove every keyring entry containing it and its legacy
 `JWT_SECRET` value immediately instead of waiting for expiry. Affected users must
 log in again. Do not reuse an ID for a different secret or roll back to a retired
-key configuration. Rotation is operator-managed; there is no scheduler, hot reload,
-refresh-token flow, or per-session revocation endpoint. All accepted tokens must
+key configuration. Signing-key rotation takes effect on restart. All accepted access tokens must
 use HS256 and include an unexpired `exp` claim.
 
 Optional variables:
 
 ```env
 PORT=8080
-JWT_TTL=168h
+JWT_TTL=15m
+REFRESH_TOKEN_TTL=720h
+AUTH_SESSION_TTL=2160h
 EXTERNAL_API_TIMEOUT=10s
 DATABASE_TIMEOUT=5s
 HTTP_READ_HEADER_TIMEOUT=5s
@@ -117,6 +121,24 @@ preserving top-level state-cookie creation. Login responses use `Cache-Control:
 no-store`; the check is uncached and uses the login rate-limit budget. Deploy the
 backend support before the frontend update. This check does not predict later
 GitHub/provider failures or replace the allowlist checks on login and callback.
+
+### Token session rollout
+
+Apply migration `000010_create_auth_sessions` before starting the updated
+backend. Release it alongside clients that read `accessToken` and
+`refreshToken` from the GitHub callback. Clients that read the old `token`
+field require an update, including the bundled API tester. To require sign-in
+again at cutover, switch to a fresh signing key and remove all legacy
+verification secrets. Reducing `JWT_TTL` alone leaves existing JWTs valid
+until their original expiration.
+
+The [authentication API reference](api-documentation.html#authentication)
+documents refresh and logout. Refresh and logout accept JSON credentials
+without cookies. Clients must serialize refresh requests for the same
+session and replace the refresh token after success. If a response is lost
+after rotation commits, signing in again avoids replaying a consumed token.
+GitHub sign-in still requires the OAuth state cookie, so browser cookie
+restrictions can affect initial sign-in across unrelated sites.
 
 `DATABASE_TIMEOUT` is a positive Go duration, defaulting to `5s`. Every application repository operation derives a timeout from the HTTP request context. Its budget includes waiting for a pooled connection, executing SQL, reading rows, and all queries in a multi-step operation or transaction. A client cancellation or earlier parent deadline takes effect first. Provider calls keep their separate `EXTERNAL_API_TIMEOUT` budget; `DATABASE_TIMEOUT` is not an overall HTTP request timeout or a migration-command timeout. Database failures, including timeouts, retain the existing operation-specific HTTP `500` responses.
 

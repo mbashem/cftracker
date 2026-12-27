@@ -34,6 +34,7 @@ func RegisterRoutes(server *gin.Engine, dependencies Dependencies) {
 	authentication.Use(limitBody)
 	standard := protected.Group("", limitBody)
 	auth.RegisterRoutes(authentication, dependencies.Auth)
+	standard.POST("/auth/logout-all", dependencies.Auth.LogoutAll)
 	users.RegisterRoutes(standard, dependencies.Users)
 	lists.RegisterRoutes(protected, dependencies.Lists)
 	problems.RegisterRoutes(standard, dependencies.Problems)

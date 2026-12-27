@@ -7,4 +7,6 @@ func RegisterRoutes(server gin.IRouter, handler *AuthHandler) {
 	server.GET("/v1/auth/github/callback", handler.GitHubCallback)
 	server.GET("/api/v1/auth/github/login", handler.GitHubLogin)
 	server.GET("/api/v1/auth/github/callback", handler.GitHubCallback)
+	server.POST("/api/v1/auth/refresh", handler.Refresh)
+	server.POST("/api/v1/auth/logout", handler.Logout)
 }

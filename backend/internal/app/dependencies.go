@@ -30,10 +30,12 @@ func newDependencies(config configs.Config, database *sql.DB) (routes.Dependenci
 	)
 	codeforcesProvider := users.NewCodeforcesClient(providerHTTPClient, config.ExternalAPITimeout)
 	userRepository := users.NewRepository(database, config.DatabaseTimeout)
+	sessions := auth.NewSessionService(auth.NewSessionRepository(database, config.DatabaseTimeout),
+		config.RefreshTokenTTL, config.AuthSessionTTL)
 
 	return routes.Dependencies{
 		Health: health.NewAPI(database),
-		Auth:   auth.NewAuthHandler(githubProvider, userRepository, auth.WithFrontendOrigins(config.CORSAllowedOrigins)),
+		Auth:   auth.NewAuthHandler(githubProvider, userRepository, sessions, auth.WithFrontendOrigins(config.CORSAllowedOrigins)),
 		Users: users.NewAPI(userRepository, users.NewVerificationTokenStore(), codeforcesProvider,
 			users.WithRateLimits(rateLimits)),
 		Lists: lists.NewAPI(lists.NewRepository(database, config.DatabaseTimeout),

@@ -46,7 +46,7 @@ type workflowResponse struct {
 
 type workflowResponseBody struct {
 	Message    string               `json:"message"`
-	Token      string               `json:"token"`
+	Token      string               `json:"accessToken"`
 	User       users.User           `json:"user"`
 	List       lists.List           `json:"list"`
 	Lists      []lists.List         `json:"lists"`
@@ -87,9 +87,12 @@ func TestCompleteAPIWorkflow(t *testing.T) {
 	router := gin.New()
 	routes.RegisterRoutes(router, routes.Dependencies{
 		Health: health.NewAPI(database),
-		Auth:   auth.NewAuthHandler(githubProvider, userRepository, auth.WithFrontendOrigins([]string{"https://frontend.test"})),
-		Users:  users.NewAPI(userRepository, users.NewVerificationTokenStore(), codeforcesProvider),
-		Lists:  lists.NewAPI(listRepository, itemRepository),
+		Auth: auth.NewAuthHandler(githubProvider, userRepository,
+			auth.NewSessionService(auth.NewSessionRepository(database, configs.DefaultDatabaseTimeout),
+				configs.DefaultRefreshTokenTTL, configs.DefaultAuthSessionTTL),
+			auth.WithFrontendOrigins([]string{"https://frontend.test"})),
+		Users: users.NewAPI(userRepository, users.NewVerificationTokenStore(), codeforcesProvider),
+		Lists: lists.NewAPI(listRepository, itemRepository),
 	})
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)

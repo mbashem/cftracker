@@ -96,6 +96,9 @@
             <tr><td>GET</td><td><a href="#ready"><code>/health/ready</code></a></td><td>Public</td><td>Database connectivity</td></tr>
             <tr><td>GET</td><td><a href="#login"><code>/api/v1/auth/github/login</code></a></td><td>Public</td><td>Start OAuth</td></tr>
             <tr><td>GET</td><td><a href="#callback"><code>/api/v1/auth/github/callback</code></a></td><td>OAuth cookie</td><td>Exchange authorization code</td></tr>
+            <tr><td>POST</td><td><a href="#token-sessions"><code>/api/v1/auth/refresh</code></a></td><td>Refresh token</td><td>Rotate the token pair</td></tr>
+            <tr><td>POST</td><td><a href="#token-sessions"><code>/api/v1/auth/logout</code></a></td><td>Refresh token</td><td>Revoke the session</td></tr>
+            <tr><td>POST</td><td><a href="#token-sessions"><code>/api/v1/auth/logout-all</code></a></td><td>Bearer</td><td>Revoke the account's sessions</td></tr>
             <tr><td>GET</td><td><a href="#profile"><code>/api/v1/user/profile</code></a></td><td>Bearer</td><td>Read profile</td></tr>
             <tr><td>PUT</td><td><a href="#handle"><code>/api/v1/user/cfhandle</code></a></td><td>Bearer</td><td>Select Codeforces handle</td></tr>
             <tr><td>GET</td><td><a href="#challenge"><code>/api/v1/user/cfverification-token</code></a></td><td>Bearer</td><td>Get ownership challenge</td></tr>
@@ -121,9 +124,9 @@
           <li>The backend sets an HTTP-only state cookie and redirects to GitHub.</li>
           <li>GitHub redirects directly to the allowlisted calling origin plus <code>/callback/auth-gh</code>. Register this URL in the GitHub OAuth app as well.</li>
           <li>The frontend forwards the returned <code>code</code> and <code>state</code> to the backend callback, including cookies.</li>
-          <li>Use the returned <code>token</code> in <code>Authorization: Bearer &lt;token&gt;</code> for protected requests.</li>
+          <li>Use the returned <code>accessToken</code> in <code>Authorization: Bearer &lt;accessToken&gt;</code> for protected requests.</li>
         </ol>
-        <p>Session JWT lifetime is configured through <code>JWT_TTL</code>, defaulting to <code>168h</code> (seven days). New tokens include a key ID; operators can rotate signing keys while retaining previous verification keys. See <a href="#jwt-key-rotation">key rotation</a>. The API has no refresh, logout, or per-session revocation endpoint. Client logout clears local credentials and private state; it does not revoke an issued JWT. Existing tokens retain their original expiry but stop working if their verification key is removed.</p>
+        <p>Access JWTs default to 15 minutes. Refresh tokens default to 30 days and cannot outlast the session's 90-day absolute lifetime. Logout revokes refresh credentials immediately. Issued access tokens can still authorize requests until they expire or their verification keys are removed. See <a href="#jwt-key-rotation">key rotation</a>.</p>
         <details id="jwt-key-rotation">
           <summary>Signing-key rotation</summary>
           <p><code>JWT_KEYS</code> maps key IDs to secrets; <code>JWT_ACTIVE_KEY_IDS</code> lists IDs eligible to sign new tokens. Each secret needs at least 32 bytes of unpredictable data. New tokens choose an active ID randomly, while verification accepts any retained key selected by the token's <code>kid</code>.</p>
@@ -220,7 +223,7 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
           <h3><span class="method get">GET</span> /api/v1/auth/github/callback</h3><span class="auth">Public route · requires the matching OAuth state cookie</span>
           <p>Response header <code>Cache-Control: no-store</code>.</p>
           <p>Query parameters: <code>code</code> (GitHub authorization code) and <code>state</code> (the value GitHub returned). No JSON body. The state must match the cookie from login.</p>
-          <p>After validating state, the backend exchanges the code, retrieves the GitHub user, creates or updates the local account, and signs a session JWT. The response is JSON; it does not redirect to the frontend.</p>
+          <p>The backend validates state, exchanges the code, retrieves the GitHub user, updates the local account, and creates an independent session. The response contains the profile and token pair.</p>
           <pre><code>HTTP 200
 {
   "user": {
@@ -233,10 +236,21 @@ Set-Cookie: cftracker_github_oauth_state=[challenge]; ...</code></pre>
     "cf_verified_handle": "",
     "admin": false
   },
-  "token": "SESSION_JWT"
+  "accessToken": "ACCESS_JWT",
+  "refreshToken": "OPAQUE_REFRESH_TOKEN",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "refreshExpiresIn": 2592000
 }</code></pre>
           <p><strong>Errors:</strong> <code>400</code> — <code>Invalid GitHub OAuth state</code>; <code>502</code> — <code>GitHub user request failed</code>; <code>500</code> — token exchange, user retrieval/decoding, local persistence, or JWT generation failed; <code>429</code> — callback IP allowance exhausted.</p>
           <p>Once a valid state is consumed, a failed exchange requires starting a fresh login. Missing or invalid code is handled by the provider exchange and is not a separate local <code>400</code> validation.</p>
+        </article>
+        <article class="endpoint" id="token-sessions">
+          <h3>Refresh and logout</h3>
+          <p>Send <code>{"refreshToken":"OPAQUE_REFRESH_TOKEN"}</code> as JSON to <code>POST /api/v1/auth/refresh</code> or <code>POST /api/v1/auth/logout</code>. Both use <code>Cache-Control: no-store</code>. Refresh returns <code>200</code> with the token fields from the callback and omits <code>user</code>. Lifetimes are expressed in seconds.</p>
+          <p>Replace the old refresh token on success and serialize refreshes across clients that share it. Replaying a consumed token revokes that session. If the response is lost, the client may need to sign in again.</p>
+          <p>Logout returns <code>204</code> even if a well-formed token is unknown or its session was already revoked. <code>POST /api/v1/auth/logout-all</code> uses bearer authorization, accepts an empty body, and returns <code>204</code> after revoking the authenticated account's refresh sessions.</p>
+          <p>Errors include an <code>error</code> message and a <code>code</code> for these operations. Handle <code>400 INVALID_REQUEST</code>, <code>401 INVALID_REFRESH_TOKEN</code>, <code>401 SESSION_EXPIRED</code>, <code>401 SESSION_REVOKED</code>, <code>429 RATE_LIMITED</code>, and <code>500 INTERNAL_ERROR</code>. Bearer authentication failures return <code>401 ACCESS_TOKEN_EXPIRED</code> or <code>401 INVALID_ACCESS_TOKEN</code>.</p>
         </article>
       </section>
 

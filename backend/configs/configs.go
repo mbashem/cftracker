@@ -22,6 +22,8 @@ const (
 	DATABASE_TIMEOUT      EnvKey = "DATABASE_TIMEOUT"
 	JWT_SECRET            EnvKey = "JWT_SECRET"
 	JWT_TTL               EnvKey = "JWT_TTL"
+	REFRESH_TOKEN_TTL     EnvKey = "REFRESH_TOKEN_TTL"
+	AUTH_SESSION_TTL      EnvKey = "AUTH_SESSION_TTL"
 	JWT_ACTIVE_KEY_IDS    EnvKey = "JWT_ACTIVE_KEY_IDS"
 	JWT_KEYS              EnvKey = "JWT_KEYS"
 	CORS_ALLOWED_ORIGINS  EnvKey = "CORS_ALLOWED_ORIGINS"
@@ -39,7 +41,9 @@ const (
 	DefaultDatabaseTimeout    = 5 * time.Second
 	DefaultPort               = 8080
 	MinimumJWTSecretLength    = 32
-	DefaultJWTTTL             = 7 * 24 * time.Hour
+	DefaultJWTTTL             = 15 * time.Minute
+	DefaultRefreshTokenTTL    = 30 * 24 * time.Hour
+	DefaultAuthSessionTTL     = 90 * 24 * time.Hour
 )
 
 type Config struct {
@@ -48,6 +52,8 @@ type Config struct {
 	DatabaseURL        string
 	JWTSecret          string
 	JWTTTL             time.Duration
+	RefreshTokenTTL    time.Duration
+	AuthSessionTTL     time.Duration
 	JWTActiveKeyIDs    []string
 	JWTKeys            map[string]string
 	CORSAllowedOrigins []string
@@ -106,6 +112,17 @@ func Load() (Config, error) {
 	} else if config.JWTTTL < time.Second {
 		// JWT expiration is encoded in whole seconds.
 		validationErrors = append(validationErrors, fmt.Errorf("%s must be at least one second", JWT_TTL))
+	}
+	config.RefreshTokenTTL, err = parseTimeout(REFRESH_TOKEN_TTL, getEnv(REFRESH_TOKEN_TTL), DefaultRefreshTokenTTL)
+	if err != nil {
+		validationErrors = append(validationErrors, err)
+	}
+	config.AuthSessionTTL, err = parseTimeout(AUTH_SESSION_TTL, getEnv(AUTH_SESSION_TTL), DefaultAuthSessionTTL)
+	if err != nil {
+		validationErrors = append(validationErrors, err)
+	}
+	if config.RefreshTokenTTL <= config.JWTTTL || config.AuthSessionTTL < config.RefreshTokenTTL {
+		validationErrors = append(validationErrors, errors.New("JWT_TTL must be shorter than REFRESH_TOKEN_TTL, which must not exceed AUTH_SESSION_TTL"))
 	}
 	config.HTTPServer, err = loadHTTPServerConfig()
 	if err != nil {

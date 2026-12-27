@@ -82,7 +82,7 @@ func TestRegisteredOAuthCallbacksDoNotLogRejectedParameters(t *testing.T) {
 			var output bytes.Buffer
 			router := gin.New()
 			router.Use(middlewares.RequestLogger(&output), middlewares.Recovery(&output))
-			auth.RegisterRoutes(router, auth.NewAuthHandler(nil, nil))
+			auth.RegisterRoutes(router, auth.NewAuthHandler(nil, nil, nil))
 			response := httptest.NewRecorder()
 			// Missing OAuth cookie is rejected before any provider/database call.
 			router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path+"?"+testOAuthQuery, nil))

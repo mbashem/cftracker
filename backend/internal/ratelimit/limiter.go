@@ -133,5 +133,5 @@ func Reject(context *gin.Context, retryAfter time.Duration) {
 	seconds := max(1, int(math.Ceil(retryAfter.Seconds())))
 	context.Header("Retry-After", strconv.Itoa(seconds))
 	context.Header("Cache-Control", "no-store")
-	context.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"error": tooManyRequests})
+	context.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"error": tooManyRequests, "code": "RATE_LIMITED"})
 }

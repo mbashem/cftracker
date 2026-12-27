@@ -12,7 +12,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/mbashem/cftracker/backend/internal/users"
-	"github.com/mbashem/cftracker/backend/internal/utils"
 )
 
 type API_MESSAGE string
@@ -23,7 +22,7 @@ const (
 	githubUserRequestFailed    API_MESSAGE = "GitHub user request failed"
 	failedToDecodeUserInfo     API_MESSAGE = "Failed to decode user info"
 	failedToSaveUser           API_MESSAGE = "Failed to save user"
-	failedToGenerateToken      API_MESSAGE = "Failed to generate token"
+	failedToCreateSession      API_MESSAGE = "Failed to create session"
 	failedToInitializeGitHub   API_MESSAGE = "Failed to initialize GitHub login"
 	invalidGitHubOAuthState    API_MESSAGE = "Invalid GitHub OAuth state"
 	githubOAuthStateCookieName             = "cftracker_github_oauth_state"
@@ -34,8 +33,8 @@ const (
 type AuthHandler struct {
 	githubProvider         GitHubProvider
 	userRepository         users.AuthUserRepository
+	sessions               SessionManager
 	generateState          func() (string, error)
-	generateToken          func(email string, userID int64) (string, error)
 	allowedFrontendOrigins []string
 }
 
@@ -46,17 +45,12 @@ func WithOAuthStateGenerator(generate func() (string, error)) HandlerOption {
 	return func(handler *AuthHandler) { handler.generateState = generate }
 }
 
-// WithSessionTokenGenerator supplies the session token signer.
-func WithSessionTokenGenerator(generate func(string, int64) (string, error)) HandlerOption {
-	return func(handler *AuthHandler) { handler.generateToken = generate }
-}
-
-func NewAuthHandler(githubProvider GitHubProvider, userRepository users.AuthUserRepository, options ...HandlerOption) *AuthHandler {
+func NewAuthHandler(githubProvider GitHubProvider, userRepository users.AuthUserRepository, sessions SessionManager, options ...HandlerOption) *AuthHandler {
 	handler := &AuthHandler{
 		githubProvider: githubProvider,
 		userRepository: userRepository,
 		generateState:  generateGitHubOAuthState,
-		generateToken:  utils.GenerateToken,
+		sessions:       sessions,
 	}
 	for _, option := range options {
 		option(handler)
@@ -118,13 +112,16 @@ func (handler *AuthHandler) GitHubCallback(context *gin.Context) {
 		return
 	}
 
-	jwtToken, err := handler.generateToken(githubUser.Email, user.ID)
+	pair, err := handler.sessions.CreateSession(context.Request.Context(), user.ID)
 	if err != nil {
-		context.JSON(http.StatusInternalServerError, gin.H{"error": failedToGenerateToken})
+		writeSessionError(context, err, failedToCreateSession)
 		return
 	}
 
-	context.JSON(http.StatusOK, gin.H{"user": user, "token": jwtToken})
+	context.JSON(http.StatusOK, struct {
+		User *users.User `json:"user"`
+		TokenPair
+	}{User: user, TokenPair: pair})
 }
 
 func generateGitHubOAuthState() (string, error) {

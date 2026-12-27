@@ -21,6 +21,8 @@ type tokenConfiguration struct {
 
 var tokenConfig tokenConfiguration
 
+var ErrAccessTokenExpired = errors.New("access token expired")
+
 // Init installs validated signing configuration before serving any requests.
 func Init(legacySecret string, lifetime time.Duration, activeKeyIDs []string, keys map[string]string) {
 	config := tokenConfiguration{
@@ -34,6 +36,26 @@ func Init(legacySecret string, lifetime time.Duration, activeKeyIDs []string, ke
 }
 
 func GenerateToken(email string, userId int64) (string, error) {
+	return signToken(jwt.MapClaims{
+		"email":  email,
+		"userId": userId,
+		"exp":    time.Now().Add(tokenConfig.lifetime).Unix(),
+	})
+}
+
+func GenerateAccessToken(userID int64, sessionID string, issuedAt time.Time) (string, int64, error) {
+	expiresAt := issuedAt.Add(tokenConfig.lifetime).Unix()
+	token, err := signToken(jwt.MapClaims{
+		"userId": userID,
+		"sid":    sessionID,
+		"jti":    rand.Text(),
+		"iat":    issuedAt.Unix(),
+		"exp":    expiresAt,
+	})
+	return token, expiresAt - issuedAt.Unix(), err
+}
+
+func signToken(claims jwt.MapClaims) (string, error) {
 	if len(tokenConfig.activeKeyIDs) == 0 {
 		return "", errors.New("no active signing keys are configured")
 	}
@@ -43,11 +65,7 @@ func GenerateToken(email string, userId int64) (string, error) {
 		return "", fmt.Errorf("select signing key: %w", err)
 	}
 	keyID := tokenConfig.activeKeyIDs[index.Int64()]
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"email":  email,
-		"userId": userId,
-		"exp":    time.Now().Add(tokenConfig.lifetime).Unix(),
-	})
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	token.Header["kid"] = keyID
 
 	key, ok := tokenConfig.keys[keyID]
@@ -82,6 +100,9 @@ func VerifyToken(token string) (int64, error) {
 		return key, nil
 	}, jwt.WithJSONNumber(), jwt.WithExpirationRequired())
 
+	if errors.Is(err, jwt.ErrTokenExpired) && !errors.Is(err, jwt.ErrTokenSignatureInvalid) {
+		return 0, ErrAccessTokenExpired
+	}
 	if err != nil || !parsedToken.Valid {
 		return 0, errors.New("could not parse token")
 	}

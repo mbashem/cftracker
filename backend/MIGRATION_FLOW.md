@@ -15,6 +15,7 @@ This document explains CFTracker's migration ordering, checksum protection, roll
 | `000007` | `sparse_list_order` | BIGINT sparse positions, deterministic redistribution, and deferred uniqueness/range constraints. |
 | `000008` | `add_list_item_count` | Adds and backfills the internal list item counter maintained by application transactions. |
 | `000009` | `rename_practice_difficulty` | Renames the PostgreSQL enum value from `difficult` to `hard`. |
+| `000010` | `create_auth_sessions` | Creates session and refresh-token digest tables. Rolling back this migration removes all refresh sessions. |
 
 Migration metadata comes first so every application-table migration can be registered and checksummed. Its down migration intentionally retains this metadata so integrity checks continue to work after a full rollback.
 
