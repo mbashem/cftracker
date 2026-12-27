@@ -6,10 +6,16 @@ import (
 	"errors"
 	"time"
 
+	"github.com/lib/pq"
 	"github.com/mbashem/cftracker/backend/internal/limits"
 )
 
-var ErrListNotFound = errors.New("list not found")
+const postgresUniqueViolation pq.ErrorCode = "23505"
+
+var (
+	ErrListNotFound      = errors.New("list not found")
+	ErrDuplicateListName = errors.New("you already have a list with this name")
+)
 
 type ListRepository interface {
 	Create(ctx context.Context, userId int64, list *List) error
@@ -61,7 +67,7 @@ func (repository *Repository) Create(ctx context.Context, userId int64, list *Li
 	}
 	query := `INSERT INTO lists (user_id, name) VALUES ($1, $2) RETURNING id, created_at`
 	if err := transaction.QueryRowContext(ctx, query, userId, name).Scan(&list.Id, &list.CreatedAt); err != nil {
-		return err
+		return listQueryError(err)
 	}
 	if err := transaction.Commit(); err != nil {
 		return err
@@ -148,6 +154,10 @@ func buildListSelectQuery(userId int64, listId *int64) (string, []any) {
 func listQueryError(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrListNotFound
+	}
+	var postgresError *pq.Error
+	if errors.As(err, &postgresError) && postgresError.Code == postgresUniqueViolation && postgresError.Constraint == "lists_user_id_name_key" {
+		return ErrDuplicateListName
 	}
 	return err
 }

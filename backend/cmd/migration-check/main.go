@@ -191,7 +191,8 @@ var errChecksumTableMissing = errors.New("migration checksum table does not exis
 
 func getCurrentVersion(database *sql.DB) (int64, error) {
 	var version int64
-	err := database.QueryRow(`SELECT version FROM schema_migrations LIMIT 1`).Scan(&version)
+	var dirty bool
+	err := database.QueryRow(`SELECT version, dirty FROM schema_migrations LIMIT 1`).Scan(&version, &dirty)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
@@ -201,6 +202,9 @@ func getCurrentVersion(database *sql.DB) (int64, error) {
 			return 0, nil
 		}
 		return 0, fmt.Errorf("read migration version: %w", err)
+	}
+	if dirty {
+		return 0, fmt.Errorf("migration version %d is dirty; inspect the database before checking or syncing checksums", version)
 	}
 	return version, nil
 }

@@ -22,6 +22,7 @@ export const userApi = createApi({
 	endpoints: (builder) => ({
 		/** Check frontend eligibility without creating OAuth state or following provider redirects. */
 		prepareGitHubLogin: builder.query<{ status: "ready" }, void>({
+			extraOptions: { publicRequest: true },
 			query: () => ({
 				url: "/auth/github/login", params: { validate_only: "true" }, method: "GET",
 				cache: "no-store", redirect: "error",
@@ -32,6 +33,7 @@ export const userApi = createApi({
 			transformResponse: (response: Pick<AuthenticationResponse, 'user'>, _meta, token): User => mapUser(response.user, token),
 		}),
 		authenticate: builder.query<User, { code: string; state: string }>({
+			extraOptions: { publicRequest: true },
 			query: (body) => ({
 				url: "/auth/github/callback",
 				params: body,

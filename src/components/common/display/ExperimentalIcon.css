@@ -1,0 +1,6 @@
+.experimental-icon {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 0.25rem);
+  font-size: 0.65rem;
+}

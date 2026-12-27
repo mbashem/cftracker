@@ -81,6 +81,7 @@ func TestListHandlers(t *testing.T) {
 			expectedCalls: []repositoryCall{{operation: createListOperation, userID: testAuthenticatedUserID, listName: testListName}},
 		},
 		validationCase("create rejects malformed JSON", http.MethodPost, testListsPath, `{"name":`, testInvalidFormatMessage),
+		validationCase("create rejects unknown fields", http.MethodPost, testListsPath, `{"name":"Practice","extra":true}`, testInvalidFormatMessage),
 		validationCase("create rejects a missing name", http.MethodPost, testListsPath, `{}`, testInvalidFormatMessage),
 		validationCase("create rejects a blank name", http.MethodPost, testListsPath, `{"name":"   "}`, testInvalidFormatMessage),
 		validationCase("create rejects an overlong name", http.MethodPost, testListsPath,
@@ -88,6 +89,15 @@ func TestListHandlers(t *testing.T) {
 		repositoryErrorCase("create handles repository failure", http.MethodPost, testListsPath,
 			fmt.Sprintf(`{"name":"%s"}`, testListName), createListOperation, testFailedToCreateListMessage,
 			repositoryCall{operation: createListOperation, userID: testAuthenticatedUserID, listName: testListName}),
+		{
+			name: "create reports a duplicate name", method: http.MethodPost, path: testListsPath,
+			body: fmt.Sprintf(`{"name":"%s"}`, testListName), expectedStatus: http.StatusConflict,
+			setup: func(repository *mockRepository) {
+				repository.operationErrors[createListOperation] = lists.ErrDuplicateListName
+			},
+			expectedBody:  errorBody("you already have a list with this name"),
+			expectedCalls: []repositoryCall{{operation: createListOperation, userID: testAuthenticatedUserID, listName: testListName}},
+		},
 
 		{
 			name: "update trims a valid name", method: http.MethodPut, path: listPath(testListID),
@@ -98,6 +108,7 @@ func TestListHandlers(t *testing.T) {
 		validationCase("update rejects malformed list ID", http.MethodPut, listPath("invalid"),
 			fmt.Sprintf(`{"name":"%s"}`, testListName), testInvalidListIDMessage),
 		validationCase("update rejects malformed JSON", http.MethodPut, listPath(testListID), `{"name":`, testInvalidFormatMessage),
+		validationCase("update rejects trailing JSON", http.MethodPut, listPath(testListID), `{"name":"Practice"} {}`, testInvalidFormatMessage),
 		validationCase("update rejects a blank name", http.MethodPut, listPath(testListID), `{"name":"   "}`, testInvalidFormatMessage),
 		validationCase("update rejects an overlong name", http.MethodPut, listPath(testListID),
 			fmt.Sprintf(`{"name":"%s"}`, strings.Repeat("界", limits.ListNameCharacters+1)), testInvalidFormatMessage),
@@ -107,6 +118,15 @@ func TestListHandlers(t *testing.T) {
 		repositoryErrorCase("update handles repository failure", http.MethodPut, listPath(testListID),
 			fmt.Sprintf(`{"name":"%s"}`, testListName), updateListOperation, testFailedToUpdateListMessage,
 			repositoryCall{operation: updateListOperation, userID: testAuthenticatedUserID, listID: testListID, listName: testListName}),
+		{
+			name: "rename reports a duplicate name", method: http.MethodPut, path: listPath(testListID),
+			body: fmt.Sprintf(`{"name":"%s"}`, testListName), expectedStatus: http.StatusConflict,
+			setup: func(repository *mockRepository) {
+				repository.operationErrors[updateListOperation] = lists.ErrDuplicateListName
+			},
+			expectedBody:  errorBody("you already have a list with this name"),
+			expectedCalls: []repositoryCall{{operation: updateListOperation, userID: testAuthenticatedUserID, listID: testListID, listName: testListName}},
+		},
 
 		{
 			name: "delete removes an owned list", method: http.MethodDelete, path: listPath(testListID),

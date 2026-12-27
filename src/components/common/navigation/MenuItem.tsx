@@ -2,11 +2,13 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import ExperimentalBadge from "../display/ExperimentalBadge";
 
 interface MenuItemBase {
   id: string;
   visible?: boolean;
   active?: boolean;
+  experimental?: boolean;
 }
 
 export type MenuItemDefinition = MenuItemBase & (
@@ -20,7 +22,13 @@ export default function MenuItem({ item }: { item: MenuItemDefinition }) {
   let content: ReactNode;
   switch (item.kind) {
     case "route":
-      content = <Link to={item.to} className="nav-link"><span>{item.label}</span></Link>;
+      content = (
+        <Link to={item.to} className="nav-link">
+          <ExperimentalBadge experimental={item.experimental} className="me-2">
+            <span>{item.label}</span>
+          </ExperimentalBadge>
+        </Link>
+      );
       break;
     case "custom":
       content = item.content;
@@ -34,7 +42,9 @@ export default function MenuItem({ item }: { item: MenuItemDefinition }) {
           aria-label={item.label}
           onClick={item.kind === "action" ? (event) => { event.preventDefault(); item.onSelect(); } : undefined}
         >
-          <FontAwesomeIcon icon={item.icon} />
+          <ExperimentalBadge experimental={item.experimental} className="me-2">
+            <FontAwesomeIcon icon={item.icon} />
+          </ExperimentalBadge>
         </a>
       );
   }

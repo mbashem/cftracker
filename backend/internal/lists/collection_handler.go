@@ -11,6 +11,7 @@ import (
 	"github.com/mbashem/cftracker/backend/internal/limits"
 	"github.com/mbashem/cftracker/backend/internal/lists/items"
 	"github.com/mbashem/cftracker/backend/internal/middlewares"
+	"github.com/mbashem/cftracker/backend/internal/utils"
 )
 
 type bulkItemRequest struct {
@@ -55,15 +56,27 @@ func (batch *bulkItemBatch) UnmarshalJSON(data []byte) error {
 
 // decodeListJSON accepts one JSON value with known fields and returns a 400 on decoding failure.
 func decodeListJSON(context *gin.Context, value any) bool {
-	if err := middlewares.DecodeJSON(context.Request.Body, value); err != nil {
-		message := string(invalidFormat)
-		if errors.Is(err, items.ErrInvalidOperation) {
-			message = items.ErrInvalidOperation.Error()
-		}
-		context.JSON(http.StatusBadRequest, gin.H{"error": message})
+	return handleListJSONError(context, utils.DecodeJSON(context.Request.Body, value))
+}
+
+func decodeCollectionJSON(context *gin.Context, value any) bool {
+	err := utils.DecodeBoundedJSON(context, limits.ListCollectionRequestBodyBytes, value)
+	if context.IsAborted() {
 		return false
 	}
-	return true
+	return handleListJSONError(context, err)
+}
+
+func handleListJSONError(context *gin.Context, err error) bool {
+	if err == nil {
+		return true
+	}
+	message := string(invalidFormat)
+	if errors.Is(err, items.ErrInvalidOperation) {
+		message = items.ErrInvalidOperation.Error()
+	}
+	context.JSON(http.StatusBadRequest, gin.H{"error": message})
+	return false
 }
 
 // BulkAddHandler appends a validated batch or inserts it before an existing anchor.
@@ -76,7 +89,7 @@ func (api *API) BulkAddHandler(context *gin.Context) {
 		Items  bulkItemBatch `json:"items"`
 		Before *string       `json:"before_problem_id"`
 	}
-	if !decodeListJSON(context, &request) {
+	if !decodeCollectionJSON(context, &request) {
 		return
 	}
 	if len(request.Items) == 0 {
@@ -111,7 +124,7 @@ func (api *API) MoveItemsHandler(context *gin.Context) {
 		return
 	}
 	var request items.Move
-	if !decodeListJSON(context, &request) {
+	if !decodeCollectionJSON(context, &request) {
 		return
 	}
 	if err := request.Validate(); err != nil {
@@ -135,7 +148,7 @@ func (api *API) BulkRemoveHandler(context *gin.Context) {
 	var request struct {
 		IDs []string `json:"problem_ids"`
 	}
-	if !decodeListJSON(context, &request) {
+	if !decodeCollectionJSON(context, &request) {
 		return
 	}
 	if len(request.IDs) == 0 || len(request.IDs) > limits.ItemsPerList {

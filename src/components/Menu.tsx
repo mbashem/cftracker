@@ -13,7 +13,7 @@ import { ThemesType } from "../util/Theme";
 import siteLogo from "../util/assets/siteLogo.png";
 import useTheme from "../data/hooks/useTheme";
 import { navigateToExternalURL } from "../util/util";
-import { isBackendAccessEnabled } from "../util/backendAccess";
+import { BACKEND_API_URL } from "../util/env";
 import useToast from "../hooks/useToast";
 import useUser from "../hooks/useUser";
 import useUserStore from "../data/hooks/useUserStore";
@@ -25,7 +25,7 @@ function Menu() {
   const { userList, updateUsers, syncUserSubmissions } = useUserStore();
   const { theme, changeThemeMod } = useTheme();
   const { isAuthenticated, isCheckingAuthentication, logout, prepareGitHubLogin } = useUser();
-  const backendEnabled = isBackendAccessEnabled();
+  const backendConfigured = Boolean(BACKEND_API_URL);
 
   const { showGeneralToast, showErrorToast } = useToast();
 
@@ -46,7 +46,7 @@ function Menu() {
 
   const items = useMemo<MenuItemDefinition[]>(() => [
     { id: "issues", kind: "route", label: "Issues", to: Path.Issues, active: true },
-    { id: "lists", kind: "route", label: "Lists", to: Path.Lists, active: true, visible: backendEnabled && isAuthenticated },
+    { id: "lists", experimental: true, kind: "route", label: "Lists", to: Path.Lists, active: true, visible: backendConfigured && isAuthenticated },
     { id: "stats", kind: "route", label: "Stats", to: Path.Stats, active: true },
     { id: "problems", kind: "route", label: "Problems", to: Path.PROBLEMS, active: true },
     { id: "contests", kind: "route", label: "Contests", to: Path.CONTESTS },
@@ -80,7 +80,7 @@ function Menu() {
       ),
     },
     {
-      id: "checking-authentication", kind: "custom", visible: backendEnabled && isCheckingAuthentication,
+      id: "checking-authentication", kind: "custom", visible: backendConfigured && isCheckingAuthentication,
       content: (
         <span className="nav-link" role="status">
           <span className="spinner-border spinner-border-sm" aria-hidden="true" />
@@ -90,14 +90,14 @@ function Menu() {
     },
     {
       id: "sign-out", kind: "action", label: "Sign out", icon: faRightFromBracket, onSelect: logout,
-      visible: backendEnabled && !isCheckingAuthentication && isAuthenticated,
+      visible: backendConfigured && !isCheckingAuthentication && isAuthenticated,
     },
     {
-      id: "sign-in", kind: "action", label: "Sign in with GitHub", icon: faGithub,
+      id: "sign-in", experimental: true, kind: "action", label: "Sign in with GitHub", icon: faGithub,
       onSelect: () => { void signInWithGitHub(); },
-      visible: backendEnabled && !isCheckingAuthentication && !isAuthenticated,
+      visible: backendConfigured && !isCheckingAuthentication && !isAuthenticated,
     },
-  ], [theme, backendEnabled, isAuthenticated, isCheckingAuthentication, changeThemeMod, syncUserSubmissions, userList.handles, submitUser, logout, signInWithGitHub]);
+  ], [theme, backendConfigured, isAuthenticated, isCheckingAuthentication, changeThemeMod, syncUserSubmissions, userList.handles, submitUser, logout, signInWithGitHub]);
 
   return (
     <Navbar className={"navbar navbar-expand-lg p-2 ps-4 pe-4 " + theme.navbar} expand="md">

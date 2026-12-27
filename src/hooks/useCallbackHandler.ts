@@ -5,7 +5,7 @@ import useToast from "./useToast";
 import { Path } from "../util/route/path";
 import useUser from "./useUser";
 import useAppNavigation from "./useAppNavigation";
-import { isBackendAccessEnabled } from "../util/backendAccess";
+import { BACKEND_API_URL } from "../util/env";
 
 function useCallbackHandler() {
 	const { handleGithubCallback } = useUser();
@@ -19,7 +19,7 @@ function useCallbackHandler() {
 		const state = query.get('state');
 
 		if (matchPath(location.pathname, "/callback/auth-gh") && code !== null) {
-			if (!isBackendAccessEnabled()) {
+			if (!BACKEND_API_URL) {
 				navigateTo(Path.CONTESTS);
 				return;
 			}

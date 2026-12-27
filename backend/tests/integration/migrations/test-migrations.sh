@@ -151,6 +151,13 @@ assert_table user_problem_ratings f
 expect_failure "Full rollback version check" "no migration" make --no-print-directory migrate-version
 restore_latest
 
+# An unfinished migration must block both checksum checking and synchronization.
+psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "UPDATE schema_migrations SET dirty = true"
+expect_failure "Dirty migration check" "migration version 9 is dirty" make --no-print-directory migrate-check
+expect_failure "Dirty migration checksum sync" "migration version 9 is dirty" go run ./cmd/migration-check -database "$MIGRATION_DATABASE_URL" -sync
+psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "UPDATE schema_migrations SET dirty = false"
+make --no-print-directory migrate-check
+
 # Verify upgrading existing items leaves practice uninitialized and preserves timestamps.
 make --no-print-directory migrate direction=down steps=5
 assert_version 4

@@ -100,7 +100,7 @@ def render(rows):
            '<rect width="1200" height="670" fill="#f8fafc"/>',
            '<g font-family="sans-serif">',
            '<text x="100" y="42" font-size="26" font-weight="700" fill="#0f172a">CFTracker · project growth</text>',
-           '<text x="100" y="68" font-size="13" fill="#475569">Six-month main history + preserved branch snapshots · non-JSON code lines</text>']
+           '<text x="100" y="68" font-size="13" fill="#475569">Six-month main history, merge milestones, and branch snapshots · non-JSON code lines</text>']
     for index, (_, label, color) in enumerate(series):
         legend_x = left + index * 240
         svg.append(f'<line x1="{legend_x}" y1="105" x2="{legend_x+28}" y2="105" stroke="{color}" stroke-width="3"/>')
@@ -178,7 +178,7 @@ def main():
     last = rows[-1]
     summary = f'''{marker}
 
-Historical interval points use the latest commit available on the local `origin/main` reference on or before each timestamp. Previously recorded measurements are preserved. The final recorded point measures committed snapshot `{last['commit']}` on `{last['branch']}`; same-day branch or commit changes append new snapshots while preserving earlier measurements. Rerunning the same date, branch, and commit adds no duplicate. Uncommitted files are excluded. `cloc` excludes JSON and `.git`, `node_modules`, `dist`, and `build`.
+Six-month samples use the latest commit available on the local `origin/main` reference on or before each sample date. Pull request milestones use the commit that landed on `main` and the merge date in Asia/Dhaka. The final point measures committed snapshot `{last['commit']}` on `{last['branch']}`. Rerunning the same date, branch, and commit adds no duplicate. Uncommitted files are excluded. `cloc` excludes JSON and `.git`, `node_modules`, `dist`, and `build`.
 
 The chart shows **normal code**, **test code**, and **overall code** on one scale. Overall is normal plus tests. Test code includes files under `test/`, `tests/`, `__tests__/`, and `testdata/`, plus named `*.test.*`, `*.spec.*`, and `*_test.go` files; shared mocks and fixtures within those directories are included. Normal code is every other counted file, including documentation, configuration, and generated sources that `cloc` recognizes. These are code-line counts, not executable coverage locations.
 

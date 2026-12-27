@@ -11,7 +11,6 @@ import useProblemPage from "./useProblemPage";
 import { formatTimestampDate } from "../../util/time";
 import useUser from "../../hooks/useUser";
 import useToast from "../../hooks/useToast";
-import { isBackendAccessEnabled } from "../../util/backendAccess";
 
 function getSubmissionRangeText(after?: number, before?: number) {
   const range = [];
@@ -124,7 +123,7 @@ function ProblemPage() {
                 theme={theme}
                 filterState={filterState}
                 showAddToList={showAddToList}
-                showListPicker={isBackendAccessEnabled() && isAuthenticated && !showAddToList}
+                showListPicker={isAuthenticated && !showAddToList}
                 addToList={(id) => { void addProblemToList(id).catch(error => showErrorToast(error?.message ?? "Could not add problem to list.")); }}
                 problemsAddedToList={problemsAddedToList}
                 deleteFromList={(id) => { void deleteProblemFromList(id).catch(error => showErrorToast(error?.message ?? "Could not remove problem from list.")); }}

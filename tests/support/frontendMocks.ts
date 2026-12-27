@@ -145,8 +145,7 @@ vi.mock("../../src/hooks/useUser", () => ({
   default: () => ({ isAuthenticated: frontend.authenticated, logout: frontend.logout, handleGithubCallback: frontend.handleGithubCallback, prepareGitHubLogin: frontend.prepareGitHubLogin }),
 }));
 vi.mock("../../src/util/env", () => ({
-  get IS_BACKEND_AVAILABLE() { return frontend.backendAvailable; },
-  BACKEND_API_URL: "https://backend.example.test/api/v1",
+  get BACKEND_API_URL() { return frontend.backendAvailable ? "https://backend.example.test/api/v1" : undefined; },
   IS_DEBUG_MODE: false,
 }));
 
