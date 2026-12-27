@@ -2,6 +2,10 @@
 
 Keep at most one consecutive blank line in code files, including tests and scripts. Lines containing only spaces or tabs count as blank. This rule does not apply to documentation, prose, or skill instruction files.
 
+# Indentation
+
+Use four spaces per indentation level in new code files, including tests and scripts. Keep the existing indentation style when editing existing files. Use tabs where the file format requires them.
+
 # Meaningful names and comments
 
 Apply this rule to all code, tests, and scripts in this repository.
