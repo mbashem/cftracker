@@ -74,7 +74,7 @@ assert_tables() {
 
 restore_latest() {
 	make --no-print-directory migrate-up
-	assert_version 11
+	assert_version 10
 	assert_tables t t t
 	assert_table user_problem_ratings t
 	assert_table auth_refresh_token_families t
@@ -157,13 +157,13 @@ restore_latest
 
 # An unfinished migration must block both checksum checking and synchronization.
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "UPDATE schema_migrations SET dirty = true"
-expect_failure "Dirty migration check" "migration version 11 is dirty" make --no-print-directory migrate-check
-expect_failure "Dirty migration checksum sync" "migration version 11 is dirty" go run ./cmd/migration-check -database "$MIGRATION_DATABASE_URL" -sync
+expect_failure "Dirty migration check" "migration version 10 is dirty" make --no-print-directory migrate-check
+expect_failure "Dirty migration checksum sync" "migration version 10 is dirty" go run ./cmd/migration-check -database "$MIGRATION_DATABASE_URL" -sync
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "UPDATE schema_migrations SET dirty = false"
 make --no-print-directory migrate-check
 
 # Verify upgrading existing items leaves practice uninitialized and preserves timestamps.
-make --no-print-directory migrate direction=down steps=7
+make --no-print-directory migrate direction=down steps=6
 assert_version 4
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 WITH owner AS (
@@ -218,7 +218,7 @@ restore_latest
 
 # Verify legacy position ties normalize deterministically, preserve practice/timestamps,
 # and survive sparse rollback/reapplication without deleting memberships.
-make --no-print-directory migrate direction=down steps=5
+make --no-print-directory migrate direction=down steps=4
 assert_version 6
 assert_table user_problem_ratings t
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
@@ -241,7 +241,7 @@ DO $$ BEGIN
     THEN RAISE EXCEPTION 'Sparse migration changed order or practice data'; END IF;
 END $$;
 SQL
-make --no-print-directory migrate direction=down steps=5
+make --no-print-directory migrate direction=down steps=4
 assert_version 6
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN
@@ -254,7 +254,7 @@ restore_latest
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DELETE FROM users WHERE github_id=99002"
 
 # Verify counter backfill and the difficulty rename survive rollback and reapplication.
-make --no-print-directory migrate direction=down steps=4
+make --no-print-directory migrate direction=down steps=3
 assert_version 7
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 WITH owner AS (
@@ -283,7 +283,7 @@ DO $$ BEGIN
     THEN RAISE EXCEPTION 'Difficulty migration did not preserve the saved values as Hard'; END IF;
 END $$;
 SQL
-make --no-print-directory migrate direction=down steps=4
+make --no-print-directory migrate direction=down steps=3
 assert_version 7
 psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN

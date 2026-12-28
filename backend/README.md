@@ -124,7 +124,7 @@ GitHub/provider failures or replace the allowlist checks on login and callback.
 
 ### Token authentication rollout
 
-Apply migrations through `000011_rename_refresh_token_families` before starting the updated
+Apply migrations through `000010_create_refresh_token_families` before starting the updated
 backend. Release it alongside clients that read `accessToken` and
 `refreshToken` from the GitHub callback. Clients that read the old `token`
 field require an update, including the bundled API tester. To require sign-in

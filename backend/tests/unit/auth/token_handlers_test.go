@@ -26,6 +26,10 @@ func TestTokenEndpoints(t *testing.T) {
     if err != nil {
         t.Fatal(err)
     }
+    expiredAccessToken, _, err := utils.GenerateAccessToken(userID, "test-family-id", time.Now().Add(-2*time.Hour))
+    if err != nil {
+        t.Fatal(err)
+    }
     const authPath = "/api/v1/auth/"
     refreshToken := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
     refreshBody := `{"refreshToken":"` + refreshToken + `"}`
@@ -36,10 +40,14 @@ func TestTokenEndpoints(t *testing.T) {
         failure                                                   error
     }{
         {name: "refresh accepts JSON without an access token", path: "refresh", body: refreshBody, status: 200, refreshInput: refreshToken},
+        {name: "refresh succeeds with a refresh credential and an expired bearer token", path: "refresh", bearer: expiredAccessToken, body: refreshBody, status: 200, refreshInput: refreshToken},
+        {name: "refresh requires a refresh credential even with a valid bearer token", path: "refresh", bearer: accessToken, body: `{}`, status: 400, code: "INVALID_REQUEST"},
         {name: "refresh rejects malformed token", path: "refresh", body: `{"refreshToken":"bad"}`, status: 400, code: "INVALID_REQUEST"},
         {name: "refresh rejects trailing JSON", path: "refresh", body: refreshBody + "{}", status: 400, code: "INVALID_REQUEST"},
         {name: "refresh errors hide internal details", path: "refresh", body: refreshBody, failure: errors.New("database detail"), status: 500, refreshInput: refreshToken, code: "INTERNAL_ERROR"},
         {name: "logout revokes by refresh credential", path: "logout", body: refreshBody, status: 204, revokeInput: refreshToken},
+        {name: "logout can revoke a refresh credential after the bearer token expires", path: "logout", bearer: expiredAccessToken, body: refreshBody, status: 204, revokeInput: refreshToken},
+        {name: "logout requires a refresh credential even with a valid bearer token", path: "logout", bearer: accessToken, body: `{}`, status: 400, code: "INVALID_REQUEST"},
         {name: "logout-all requires a bearer token", path: "logout-all", status: 401, code: "INVALID_ACCESS_TOKEN"},
         {name: "logout-all uses the signed user ID", path: "logout-all", bearer: accessToken, status: 204, revokeUser: userID},
     } {

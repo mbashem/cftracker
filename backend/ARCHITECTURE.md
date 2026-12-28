@@ -204,7 +204,7 @@ Application rate-limit rejection returns `429` with `Retry-After` and the JSON e
 
 Neither route requires authentication. Both disable caching with `Cache-Control: no-store`. Readiness inherits request cancellation and any earlier request deadline. It checks connectivity, not migration state or external providers. The Docker health check uses readiness; configure the hosting platform's liveness and readiness probes as described in [README.md](README.md#hosting-health-checks).
 
-### Public authentication routes
+### Authentication routes
 
 | Method and path | Input | Success | Failure |
 | --- | --- | --- | --- |
@@ -213,8 +213,10 @@ Neither route requires authentication. Both disable caching with `Cache-Control:
 | `POST /api/v1/auth/refresh` | JSON `{"refreshToken":"…"}` | `200` with new token pair. | `400` invalid request, `401` inactive or invalid credential, `500` rotation failure. |
 | `POST /api/v1/auth/logout` | JSON `{"refreshToken":"…"}` | `204` after revoking the refresh token family. | `400` invalid request, `500` revocation failure. |
 
-`POST /api/v1/auth/logout-all` is a protected route. It returns `204` after
-revoking all refresh token families for the bearer token's user.
+Refresh and logout authenticate with the refresh token in the JSON body. They
+remain usable after the access JWT expires. `POST /api/v1/auth/logout-all`
+requires a valid access JWT and returns `204` after revoking all refresh token
+families for the authenticated user.
 
 Aliases: `GET /v1/auth/github/login` and `GET /v1/auth/github/callback` have identical behavior.
 
@@ -582,10 +584,9 @@ classDiagram
 | `000007_sparse_list_order` | Sparse item positions and position constraints. |
 | `000008_add_list_item_count` | Stored item counters with a backfill. |
 | `000009_rename_practice_difficulty` | Renames `difficult` to `hard`. |
-| `000010_create_auth_sessions` | Creates tables for refresh token families and token digests. |
-| `000011_rename_refresh_token_families` | Renames the family table, its foreign key column, and related schema objects while preserving rows. |
+| `000010_create_refresh_token_families` | Creates tables for refresh token families and token digests. |
 
-The expected current application migration version is `11`. Migration state is tracked in `schema_migrations`; table rollback targets and file checksums are in `migration_meta`. List and item timestamps have defaults but no automatic update trigger; practice updates explicitly maintain the item's `updated_at` in SQL. User updates do have a timestamp trigger. There is no problems table, stored provider access token, persisted challenge token, or persisted verification boolean.
+The expected current application migration version is `10`. Migration state is tracked in `schema_migrations`; table rollback targets and file checksums are in `migration_meta`. List and item timestamps have defaults but no automatic update trigger; practice updates explicitly maintain the item's `updated_at` in SQL. User updates do have a timestamp trigger. There is no problems table, stored provider access token, persisted challenge token, or persisted verification boolean.
 
 The verified-handle schema is folded into migration 2 for the explicitly disposable backend database. A database created from the previous migration history needs the separately agreed recreation procedure; do not apply that assumption to the main application database or to future production data. Once this history is deployed/shared, follow the immutable migration workflow described in [MIGRATION_FLOW.md](MIGRATION_FLOW.md).
 
