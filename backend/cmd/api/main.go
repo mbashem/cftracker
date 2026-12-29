@@ -48,6 +48,9 @@ func run(ctx context.Context) error {
 		return err
 	}
 
+	stopBackgroundTasks := app.StartBackgroundTasks(ctx, config, database)
+	defer stopBackgroundTasks()
+
 	httpServer := server.New(fmt.Sprintf(":%d", config.Port), router, config.HTTPServer)
 	return server.ListenAndServe(ctx, httpServer, config.HTTPServer.ShutdownTimeout)
 }

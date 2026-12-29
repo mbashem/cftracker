@@ -16,50 +16,56 @@ import (
 type EnvKey string
 
 const (
-	GITHUB_CLIENT_ID      EnvKey = "GITHUB_CLIENT_ID"
-	GITHUB_CLIENT_SECRET  EnvKey = "GITHUB_CLIENT_SECRET"
-	DATABASE_URL          EnvKey = "DATABASE_URL"
-	DATABASE_TIMEOUT      EnvKey = "DATABASE_TIMEOUT"
-	JWT_SECRET            EnvKey = "JWT_SECRET"
-	JWT_TTL               EnvKey = "JWT_TTL"
-	JWT_ACTIVE_KEY_IDS    EnvKey = "JWT_ACTIVE_KEY_IDS"
-	JWT_KEYS              EnvKey = "JWT_KEYS"
-	CORS_ALLOWED_ORIGINS  EnvKey = "CORS_ALLOWED_ORIGINS"
-	PORT                  EnvKey = "PORT"
-	EXTERNAL_API_TIMEOUT  EnvKey = "EXTERNAL_API_TIMEOUT"
-	API_RATE_PER_MINUTE   EnvKey = "API_RATE_PER_MINUTE"
-	WRITE_RATE_PER_MINUTE EnvKey = "WRITE_RATE_PER_MINUTE"
-	AUTH_RATE_PER_MINUTE  EnvKey = "AUTH_RATE_PER_MINUTE"
-	CODEFORCES_COOLDOWN   EnvKey = "CODEFORCES_COOLDOWN"
-	TRUSTED_PROXIES       EnvKey = "TRUSTED_PROXIES"
+	GITHUB_CLIENT_ID         EnvKey = "GITHUB_CLIENT_ID"
+	GITHUB_CLIENT_SECRET     EnvKey = "GITHUB_CLIENT_SECRET"
+	DATABASE_URL             EnvKey = "DATABASE_URL"
+	DATABASE_TIMEOUT         EnvKey = "DATABASE_TIMEOUT"
+	JWT_SECRET               EnvKey = "JWT_SECRET"
+	JWT_TTL                  EnvKey = "JWT_TTL"
+	REFRESH_TOKEN_TTL        EnvKey = "REFRESH_TOKEN_TTL"
+	REFRESH_TOKEN_FAMILY_TTL EnvKey = "REFRESH_TOKEN_FAMILY_TTL"
+	JWT_ACTIVE_KEY_IDS       EnvKey = "JWT_ACTIVE_KEY_IDS"
+	JWT_KEYS                 EnvKey = "JWT_KEYS"
+	CORS_ALLOWED_ORIGINS     EnvKey = "CORS_ALLOWED_ORIGINS"
+	PORT                     EnvKey = "PORT"
+	EXTERNAL_API_TIMEOUT     EnvKey = "EXTERNAL_API_TIMEOUT"
+	API_RATE_PER_MINUTE      EnvKey = "API_RATE_PER_MINUTE"
+	WRITE_RATE_PER_MINUTE    EnvKey = "WRITE_RATE_PER_MINUTE"
+	AUTH_RATE_PER_MINUTE     EnvKey = "AUTH_RATE_PER_MINUTE"
+	CODEFORCES_COOLDOWN      EnvKey = "CODEFORCES_COOLDOWN"
+	TRUSTED_PROXIES          EnvKey = "TRUSTED_PROXIES"
 )
 
 const (
-	DefaultExternalAPITimeout = 10 * time.Second
-	DefaultDatabaseTimeout    = 5 * time.Second
-	DefaultPort               = 8080
-	MinimumJWTSecretLength    = 32
-	DefaultJWTTTL             = 7 * 24 * time.Hour
+	DefaultExternalAPITimeout    = 10 * time.Second
+	DefaultDatabaseTimeout       = 5 * time.Second
+	DefaultPort                  = 8080
+	MinimumJWTSecretLength       = 32
+	DefaultJWTTTL                = 24 * time.Hour
+	DefaultRefreshTokenTTL       = 30 * 24 * time.Hour
+	DefaultRefreshTokenFamilyTTL = 90 * 24 * time.Hour
 )
 
 type Config struct {
-	GitHubClientID     string
-	GitHubClientSecret string
-	DatabaseURL        string
-	JWTSecret          string
-	JWTTTL             time.Duration
-	JWTActiveKeyIDs    []string
-	JWTKeys            map[string]string
-	CORSAllowedOrigins []string
-	Port               int
-	ExternalAPITimeout time.Duration
-	DatabaseTimeout    time.Duration
-	APIRatePerMinute   int
-	WriteRatePerMinute int
-	AuthRatePerMinute  int
-	CodeforcesCooldown time.Duration
-	TrustedProxies     []string
-	HTTPServer         HTTPServerConfig
+	GitHubClientID        string
+	GitHubClientSecret    string
+	DatabaseURL           string
+	JWTSecret             string
+	JWTTTL                time.Duration
+	RefreshTokenTTL       time.Duration
+	RefreshTokenFamilyTTL time.Duration
+	JWTActiveKeyIDs       []string
+	JWTKeys               map[string]string
+	CORSAllowedOrigins    []string
+	Port                  int
+	ExternalAPITimeout    time.Duration
+	DatabaseTimeout       time.Duration
+	APIRatePerMinute      int
+	WriteRatePerMinute    int
+	AuthRatePerMinute     int
+	CodeforcesCooldown    time.Duration
+	TrustedProxies        []string
+	HTTPServer            HTTPServerConfig
 }
 
 func Load() (Config, error) {
@@ -106,6 +112,17 @@ func Load() (Config, error) {
 	} else if config.JWTTTL < time.Second {
 		// JWT expiration is encoded in whole seconds.
 		validationErrors = append(validationErrors, fmt.Errorf("%s must be at least one second", JWT_TTL))
+	}
+	config.RefreshTokenTTL, err = parseTimeout(REFRESH_TOKEN_TTL, getEnv(REFRESH_TOKEN_TTL), DefaultRefreshTokenTTL)
+	if err != nil {
+		validationErrors = append(validationErrors, err)
+	}
+	config.RefreshTokenFamilyTTL, err = parseTimeout(REFRESH_TOKEN_FAMILY_TTL, getEnv(REFRESH_TOKEN_FAMILY_TTL), DefaultRefreshTokenFamilyTTL)
+	if err != nil {
+		validationErrors = append(validationErrors, err)
+	}
+	if config.RefreshTokenTTL <= config.JWTTTL || config.RefreshTokenFamilyTTL < config.RefreshTokenTTL {
+		validationErrors = append(validationErrors, errors.New("JWT_TTL must be shorter than REFRESH_TOKEN_TTL, which must not exceed REFRESH_TOKEN_FAMILY_TTL"))
 	}
 	config.HTTPServer, err = loadHTTPServerConfig()
 	if err != nil {

@@ -21,6 +21,8 @@ type tokenConfiguration struct {
 
 var tokenConfig tokenConfiguration
 
+var ErrAccessTokenExpired = errors.New("access token expired")
+
 // Init installs validated signing configuration before serving any requests.
 func Init(legacySecret string, lifetime time.Duration, activeKeyIDs []string, keys map[string]string) {
 	config := tokenConfiguration{
@@ -33,28 +35,32 @@ func Init(legacySecret string, lifetime time.Duration, activeKeyIDs []string, ke
 	tokenConfig = config
 }
 
-func GenerateToken(email string, userId int64) (string, error) {
+func GenerateAccessToken(userID int64, familyID string, issuedAt time.Time) (string, int64, error) {
 	if len(tokenConfig.activeKeyIDs) == 0 {
-		return "", errors.New("no active signing keys are configured")
+		return "", 0, errors.New("no active signing keys are configured")
 	}
 	// Choose uniformly from active IDs; retained verification keys are excluded.
 	index, err := rand.Int(rand.Reader, big.NewInt(int64(len(tokenConfig.activeKeyIDs))))
 	if err != nil {
-		return "", fmt.Errorf("select signing key: %w", err)
+		return "", 0, fmt.Errorf("select signing key: %w", err)
 	}
 	keyID := tokenConfig.activeKeyIDs[index.Int64()]
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"email":  email,
-		"userId": userId,
-		"exp":    time.Now().Add(tokenConfig.lifetime).Unix(),
-	})
-	token.Header["kid"] = keyID
-
 	key, ok := tokenConfig.keys[keyID]
 	if !ok {
-		return "", errors.New("active signing key is not configured")
+		return "", 0, errors.New("active signing key is not configured")
 	}
-	return token.SignedString(key)
+
+	expiresAt := issuedAt.Add(tokenConfig.lifetime).Unix()
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"userId":          userID,
+		"refreshFamilyId": familyID,
+		"jti":             rand.Text(),
+		"iat":             issuedAt.Unix(),
+		"exp":             expiresAt,
+	})
+	token.Header["kid"] = keyID
+	signed, err := token.SignedString(key)
+	return signed, expiresAt - issuedAt.Unix(), err
 }
 
 func VerifyToken(token string) (int64, error) {
@@ -82,6 +88,9 @@ func VerifyToken(token string) (int64, error) {
 		return key, nil
 	}, jwt.WithJSONNumber(), jwt.WithExpirationRequired())
 
+	if errors.Is(err, jwt.ErrTokenExpired) && !errors.Is(err, jwt.ErrTokenSignatureInvalid) {
+		return 0, ErrAccessTokenExpired
+	}
 	if err != nil || !parsedToken.Valid {
 		return 0, errors.New("could not parse token")
 	}

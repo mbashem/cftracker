@@ -15,6 +15,7 @@ This document explains CFTracker's migration ordering, checksum protection, roll
 | `000007` | `sparse_list_order` | BIGINT sparse positions, deterministic redistribution, and deferred uniqueness/range constraints. |
 | `000008` | `add_list_item_count` | Adds and backfills the internal list item counter maintained by application transactions. |
 | `000009` | `rename_practice_difficulty` | Renames the PostgreSQL enum value from `difficult` to `hard`. |
+| `000010` | `create_refresh_token_families` | Creates tables for refresh token families and token digests. |
 
 Migration metadata comes first so every application-table migration can be registered and checksummed. Its down migration intentionally retains this metadata so integrity checks continue to work after a full rollback.
 
@@ -129,6 +130,7 @@ The Makefile does not contain table-specific migration versions. It passes the t
 
 | Requested table | Target version | Result |
 | --- | --- | --- |
+| `auth_refresh_token_families` or `auth_refresh_tokens` | `9` | Removes all refresh token families and token digests. |
 | `user_problem_ratings` | `5` | Removes personal ratings and rolls back sparse positions and item counters. Preserves lists, practice fields, and relative item order. |
 | `list_items` | `3` | Removes list items; keeps lists and users. |
 | `lists` | `2` | Removes list items and lists; keeps users. |
