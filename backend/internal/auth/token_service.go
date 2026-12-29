@@ -14,9 +14,9 @@ import (
 const refreshTokenBytes = 32
 
 var (
-    errInvalidRefreshToken = errors.New("invalid refresh token")
-    errRefreshTokenExpired = errors.New("refresh token expired")
-    errRefreshTokenRevoked = errors.New("refresh token revoked")
+    ErrInvalidRefreshToken = errors.New("invalid refresh token")
+    ErrRefreshTokenExpired = errors.New("refresh token expired")
+    ErrRefreshTokenRevoked = errors.New("refresh token revoked")
 )
 
 type TokenPair struct {
@@ -42,9 +42,10 @@ func (service *TokenService) IssueTokenPair(ctx context.Context, userID int64) (
     return service.repository.create(ctx, userID, hash, service.familyTTL, service.refreshTTL, token.issuer())
 }
 
-func (service *TokenService) RotateTokenPair(ctx context.Context, currentToken string) (TokenPair, error) {
+// RotateTokenPair issues a new access JWT and replaces the supplied refresh token.
+func (service *TokenService) RotateTokenPair(ctx context.Context, currentRefreshToken string) (TokenPair, error) {
     token, hash := newRefreshToken()
-    return service.repository.rotate(ctx, refreshToken(currentToken).hash(), hash, service.refreshTTL, token.issuer())
+    return service.repository.rotateRefreshToken(ctx, refreshToken(currentRefreshToken).hash(), hash, service.refreshTTL, token.issuer())
 }
 
 func (service *TokenService) RevokeRefreshTokenFamily(ctx context.Context, token string) error {

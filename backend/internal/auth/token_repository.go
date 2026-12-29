@@ -50,7 +50,7 @@ func (repository *TokenRepository) create(ctx context.Context, userID int64, tok
     return commitTokenPair(ctx, tx, grant, tokenHash, issue)
 }
 
-func (repository *TokenRepository) rotate(ctx context.Context, currentHash, nextHash []byte, refreshTTL time.Duration, issue issueTokenPair) (TokenPair, error) {
+func (repository *TokenRepository) rotateRefreshToken(ctx context.Context, currentHash, nextHash []byte, refreshTTL time.Duration, issue issueTokenPair) (TokenPair, error) {
     ctx, cancel := context.WithTimeout(ctx, repository.timeout)
     defer cancel()
     tx, err := repository.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
@@ -71,17 +71,17 @@ func (repository *TokenRepository) rotate(ctx context.Context, currentHash, next
         FOR UPDATE
     `, currentHash).Scan(&grant.familyID, &grant.userID, &familyExpiresAt, &revoked)
     if errors.Is(err, sql.ErrNoRows) {
-        return TokenPair{}, errInvalidRefreshToken
+        return TokenPair{}, ErrInvalidRefreshToken
     }
     if err != nil {
         return TokenPair{}, err
     }
     now := time.Now()
     if revoked {
-        return TokenPair{}, errRefreshTokenRevoked
+        return TokenPair{}, ErrRefreshTokenRevoked
     }
     if !now.Before(familyExpiresAt) {
-        return TokenPair{}, errRefreshTokenExpired
+        return TokenPair{}, ErrRefreshTokenExpired
     }
 
     var tokenExpiresAt time.Time
@@ -100,10 +100,10 @@ func (repository *TokenRepository) rotate(ctx context.Context, currentHash, next
         if err := tx.Commit(); err != nil {
             return TokenPair{}, err
         }
-        return TokenPair{}, errInvalidRefreshToken
+        return TokenPair{}, ErrInvalidRefreshToken
     }
     if !now.Before(tokenExpiresAt) {
-        return TokenPair{}, errRefreshTokenExpired
+        return TokenPair{}, ErrRefreshTokenExpired
     }
     if _, err := tx.ExecContext(ctx, "UPDATE auth_refresh_tokens SET used_at = $2 WHERE token_hash = $1", currentHash, now); err != nil {
         return TokenPair{}, err

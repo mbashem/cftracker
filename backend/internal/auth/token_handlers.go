@@ -3,14 +3,13 @@ package auth
 import (
     "context"
     "encoding/base64"
-    "encoding/json"
     "errors"
-    "io"
     "log"
     "net/http"
 
     "github.com/gin-gonic/gin"
     "github.com/mbashem/cftracker/backend/internal/middlewares"
+    "github.com/mbashem/cftracker/backend/internal/utils"
 )
 
 type TokenManager interface {
@@ -59,9 +58,7 @@ func readRefreshToken(context *gin.Context) (string, bool) {
     var request struct {
         RefreshToken string `json:"refreshToken"`
     }
-    decoder := json.NewDecoder(context.Request.Body)
-    decoder.DisallowUnknownFields()
-    if err := decoder.Decode(&request); err == nil && decoder.Decode(new(any)) == io.EOF &&
+    if err := utils.DecodeJSON(context.Request.Body, &request); err == nil &&
         len(request.RefreshToken) == base64.RawURLEncoding.EncodedLen(refreshTokenBytes) {
         decoded, err := base64.RawURLEncoding.Strict().DecodeString(request.RefreshToken)
         if err == nil && len(decoded) == refreshTokenBytes {
@@ -75,11 +72,11 @@ func readRefreshToken(context *gin.Context) (string, bool) {
 func writeTokenError(context *gin.Context, err error, failureMessage API_MESSAGE) {
     status, message, code := http.StatusInternalServerError, string(failureMessage), "INTERNAL_ERROR"
     switch {
-    case errors.Is(err, errInvalidRefreshToken):
+    case errors.Is(err, ErrInvalidRefreshToken):
         status, message, code = http.StatusUnauthorized, "Invalid refresh token", "INVALID_REFRESH_TOKEN"
-    case errors.Is(err, errRefreshTokenExpired):
+    case errors.Is(err, ErrRefreshTokenExpired):
         status, message, code = http.StatusUnauthorized, "Refresh token expired", "REFRESH_TOKEN_EXPIRED"
-    case errors.Is(err, errRefreshTokenRevoked):
+    case errors.Is(err, ErrRefreshTokenRevoked):
         status, message, code = http.StatusUnauthorized, "Refresh token revoked", "REFRESH_TOKEN_REVOKED"
     default:
         log.Printf("%s: error_type=%T", failureMessage, err)

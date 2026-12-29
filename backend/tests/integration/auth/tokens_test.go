@@ -5,6 +5,7 @@ package auth_test
 import (
     "crypto/sha256"
     "database/sql"
+    "errors"
     "testing"
     "time"
 
@@ -45,14 +46,14 @@ func TestConcurrentRefreshRevokesOnlyTheReplayedFamily(t *testing.T) {
         result := <-results
         if result.err == nil {
             successful = append(successful, result.pair)
-        } else if result.err.Error() != "invalid refresh token" {
+        } else if !errors.Is(result.err, auth.ErrInvalidRefreshToken) {
             t.Fatalf("concurrent replay returned unexpected error: %v", result.err)
         }
     }
     if len(successful) != 1 || successful[0].RefreshToken == firstDevice.RefreshToken || successful[0].AccessToken == firstDevice.AccessToken {
         t.Fatal("expected exactly one successful rotation with a fresh pair")
     }
-    if _, err := tokens.RotateTokenPair(t.Context(), successful[0].RefreshToken); err == nil || err.Error() != "refresh token revoked" {
+    if _, err := tokens.RotateTokenPair(t.Context(), successful[0].RefreshToken); !errors.Is(err, auth.ErrRefreshTokenRevoked) {
         t.Fatalf("winner's token should be unusable after replay: %v", err)
     }
     if _, err := tokens.RotateTokenPair(t.Context(), secondDevice.RefreshToken); err != nil {
@@ -73,8 +74,8 @@ func TestRefreshTokenLogoutAndAbsoluteExpiry(t *testing.T) {
             t.Fatalf("logout with the previously rotated credential: %v", err)
         }
     }
-    if _, err := tokens.RotateTokenPair(t.Context(), rotated.RefreshToken); err == nil {
-        t.Fatal("a rotated credential remained usable after logout")
+    if _, err := tokens.RotateTokenPair(t.Context(), rotated.RefreshToken); !errors.Is(err, auth.ErrRefreshTokenRevoked) {
+        t.Fatalf("a rotated credential should be revoked after logout: %v", err)
     }
     if gotID, err := utils.VerifyToken(rotated.AccessToken); err != nil || gotID != userID {
         t.Fatalf("issued stateless access token should still authenticate: %d, %v", gotID, err)
@@ -86,8 +87,8 @@ func TestRefreshTokenLogoutAndAbsoluteExpiry(t *testing.T) {
         t.Fatal(err)
     }
     for _, pair := range []auth.TokenPair{secondDevice, thirdDevice} {
-        if _, err := tokens.RotateTokenPair(t.Context(), pair.RefreshToken); err == nil {
-            t.Fatal("a device remained refreshable after logout-all")
+        if _, err := tokens.RotateTokenPair(t.Context(), pair.RefreshToken); !errors.Is(err, auth.ErrRefreshTokenRevoked) {
+            t.Fatalf("device credential should be revoked after logout-all: %v", err)
         }
     }
 
@@ -95,7 +96,7 @@ func TestRefreshTokenLogoutAndAbsoluteExpiry(t *testing.T) {
     if _, err := database.ExecContext(t.Context(), "UPDATE auth_refresh_token_families SET expires_at = statement_timestamp() - interval '1 second' WHERE user_id = $1", userID); err != nil {
         t.Fatal(err)
     }
-    if _, err := tokens.RotateTokenPair(t.Context(), freshPair.RefreshToken); err == nil || err.Error() != "refresh token expired" {
+    if _, err := tokens.RotateTokenPair(t.Context(), freshPair.RefreshToken); !errors.Is(err, auth.ErrRefreshTokenExpired) {
         t.Fatalf("refresh should enforce the absolute expiration: %v", err)
     }
     repository := auth.NewTokenRepository(database, configs.DefaultDatabaseTimeout)

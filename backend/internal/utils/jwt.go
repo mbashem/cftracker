@@ -35,44 +35,32 @@ func Init(legacySecret string, lifetime time.Duration, activeKeyIDs []string, ke
 	tokenConfig = config
 }
 
-func GenerateToken(email string, userId int64) (string, error) {
-	return signToken(jwt.MapClaims{
-		"email":  email,
-		"userId": userId,
-		"exp":    time.Now().Add(tokenConfig.lifetime).Unix(),
-	})
-}
-
 func GenerateAccessToken(userID int64, familyID string, issuedAt time.Time) (string, int64, error) {
+	if len(tokenConfig.activeKeyIDs) == 0 {
+		return "", 0, errors.New("no active signing keys are configured")
+	}
+	// Choose uniformly from active IDs; retained verification keys are excluded.
+	index, err := rand.Int(rand.Reader, big.NewInt(int64(len(tokenConfig.activeKeyIDs))))
+	if err != nil {
+		return "", 0, fmt.Errorf("select signing key: %w", err)
+	}
+	keyID := tokenConfig.activeKeyIDs[index.Int64()]
+	key, ok := tokenConfig.keys[keyID]
+	if !ok {
+		return "", 0, errors.New("active signing key is not configured")
+	}
+
 	expiresAt := issuedAt.Add(tokenConfig.lifetime).Unix()
-	token, err := signToken(jwt.MapClaims{
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"userId":          userID,
 		"refreshFamilyId": familyID,
 		"jti":             rand.Text(),
 		"iat":             issuedAt.Unix(),
 		"exp":             expiresAt,
 	})
-	return token, expiresAt - issuedAt.Unix(), err
-}
-
-func signToken(claims jwt.MapClaims) (string, error) {
-	if len(tokenConfig.activeKeyIDs) == 0 {
-		return "", errors.New("no active signing keys are configured")
-	}
-	// Choose uniformly from active IDs; retained verification keys are excluded.
-	index, err := rand.Int(rand.Reader, big.NewInt(int64(len(tokenConfig.activeKeyIDs))))
-	if err != nil {
-		return "", fmt.Errorf("select signing key: %w", err)
-	}
-	keyID := tokenConfig.activeKeyIDs[index.Int64()]
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	token.Header["kid"] = keyID
-
-	key, ok := tokenConfig.keys[keyID]
-	if !ok {
-		return "", errors.New("active signing key is not configured")
-	}
-	return token.SignedString(key)
+	signed, err := token.SignedString(key)
+	return signed, expiresAt - issuedAt.Unix(), err
 }
 
 func VerifyToken(token string) (int64, error) {
